@@ -29,10 +29,12 @@ function loadMapKit(): Promise<void> {
   });
 }
 
-export default function DiscoverMap({ merchants, registeredIds, onJoin }: {
+export default function DiscoverMap({ merchants, registeredIds, onJoin, focusId, onClose }: {
   merchants: DiscoverMerchant[];
   registeredIds: string[];
   onJoin: (m: DiscoverMerchant) => void;
+  focusId?: string;   // centre + présélectionne ce commerçant (map ouverte depuis sa page)
+  onClose?: () => void; // si fourni : map en plein écran avec bouton fermer
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -131,7 +133,18 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin }: {
       a.data = mm;
       return a;
     });
-    if (anns.length) { map.addAnnotations(anns); map.showItems(anns, { animate: false }); }
+    if (anns.length) {
+      map.addAnnotations(anns);
+      const fa = focusId ? anns.find((a: any) => a.data?.id === focusId) : null;
+      if (fa) {
+        // Ouverture depuis la page marchand : centrer + présélectionner sa pastille
+        map.setRegionAnimated(new mapkit.CoordinateRegion(fa.coordinate, new mapkit.CoordinateSpan(0.012, 0.012)), false);
+        try { map.selectedAnnotation = fa; } catch { /* */ }
+        setSelected(fa.data);
+      } else {
+        map.showItems(anns, { animate: false });
+      }
+    }
   }
 
   function locate() {
@@ -161,8 +174,17 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin }: {
       : null;
 
   return (
-    <div style={{ position: "relative", height: "66vh", borderRadius: 22, overflow: "hidden", border: "1px solid rgba(142,155,181,0.14)" }}>
+    <div style={onClose
+      ? { position: "fixed", inset: 0, zIndex: 3000, height: "100dvh", overflow: "hidden", background: "#F7F7FA" }
+      : { position: "relative", height: "66vh", borderRadius: 22, overflow: "hidden", border: "1px solid rgba(142,155,181,0.14)" }}>
       <div ref={ref} style={{ width: "100%", height: "100%" }} />
+
+      {/* Fermer (plein écran) */}
+      {onClose && (
+        <button onClick={onClose} aria-label="Fermer" style={{ position: "absolute", top: "max(12px, env(safe-area-inset-top))", left: 12, width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.95)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(0,0,0,0.12)", zIndex: 2 }}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1C2333" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      )}
 
       {/* Me localiser */}
       <button onClick={locate} aria-label="Me localiser" style={{ position: "absolute", top: 12, right: 12, width: 40, height: 40, borderRadius: "50%", background: "rgba(255,255,255,0.95)", border: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 2px 8px rgba(0,0,0,0.12)" }}>
@@ -184,11 +206,12 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin }: {
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
               {itineraire && <a href={itineraire} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textAlign: "center", padding: "11px 0", borderRadius: 12, background: "rgba(142,155,181,0.12)", color: "#1C2333", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>Itinéraire</a>}
-              {membre ? (
+              {/* Sur sa propre page (marchand focalisé) : uniquement Itinéraire */}
+              {selected.id !== focusId && (membre ? (
                 <a href={`/c/${selected.id}`} style={{ flex: 1, textAlign: "center", padding: "11px 0", borderRadius: 12, background: selected.couleur, color: "#fff", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>Voir la carte</a>
               ) : (
                 <button onClick={() => onJoin(selected)} style={{ flex: 1, padding: "11px 0", borderRadius: 12, background: selected.couleur, color: "#fff", fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer" }}>Rejoindre</button>
-              )}
+              ))}
             </div>
           </div>
         </div>

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { JOUR_LABELS } from "@/lib/horaires";
+import DiscoverMap, { type DiscoverMerchant } from "@/components/DiscoverMap";
 
 const PHONE_KEY = "wallio_client_phone";
 const FG = "#1D1D1F", FG2 = "#6E6E73", FG3 = "#8E8E93", SEP = "#E5E5EA", BG = "#F7F7FA";
@@ -76,6 +77,30 @@ function AnimatedNumber({ value }: { value: number }) {
 
 export default function MarchandPage() {
   const { id } = useParams<{ id: string }>();
+  const [mapOpen, setMapOpen] = useState(false);
+  const [allM, setAllM] = useState<DiscoverMerchant[]>([]);
+  function openMap() {
+    try { history.pushState({ mapOverlay: true }, ""); } catch { /* */ }
+    setMapOpen(true);
+    if (allM.length) return;
+    getDocs(query(collection(db, "marchands"), where("actif", "==", true))).then(snap => {
+      const list: DiscoverMerchant[] = [];
+      snap.forEach(d => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const x = d.data() as any;
+        if (x.is_test || x.latitude == null || x.longitude == null) return;
+        list.push({ id: d.id, nom: x.nom, couleur: x.couleur_principale || "#5B7CFA", logoUrl: x.logo_url || undefined, categorie: x.categorie, ville: x.ville, latitude: x.latitude, longitude: x.longitude, banner: x.strip_url || undefined, objectif: x.objectif_tampons, reward: x.nom_recompense, mapsUrl: x.maps_url || undefined });
+      });
+      setAllM(list);
+    }).catch(() => {});
+  }
+  // Retour (bouton/ swipe) ferme la map ouverte sans quitter la page marchand
+  useEffect(() => {
+    if (!mapOpen) return;
+    const onPop = () => setMapOpen(false);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [mapOpen]);
   const [m, setM] = useState<MarchandPublic | null>(null);
   const [carte, setCarte] = useState<Carte | null>(null);
   const [carteChecked, setCarteChecked] = useState(false); // a-t-on fini de vérifier si l'utilisateur est membre ?
@@ -298,10 +323,19 @@ export default function MarchandPage() {
           {(m.latitude != null || m.horaires) && (
             <div style={cardStyle}>
               {m.latitude != null && m.longitude != null && (
-                <Link href="/mes-cartes?tab=map" style={{ display: "block", height: 120, borderRadius: 12, overflow: "hidden", marginBottom: 6, background: soft(couleur, 10) }}>
+                <button onClick={openMap} style={{ display: "block", width: "100%", height: 120, borderRadius: 12, overflow: "hidden", marginBottom: 6, background: soft(couleur, 10), border: "none", padding: 0, cursor: "pointer" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`/api/public/map-snapshot?lat=${m.latitude}&lng=${m.longitude}&color=${couleur.replace("#", "")}`} alt="Carte" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                </Link>
+                </button>
+              )}
+              {mapOpen && (
+                <DiscoverMap
+                  merchants={allM.length ? allM : [{ id, nom: m.nom, couleur, logoUrl: m.logo_url || undefined, latitude: m.latitude!, longitude: m.longitude!, banner: m.strip_url || undefined, mapsUrl: m.maps_url || undefined }]}
+                  registeredIds={[id]}
+                  focusId={id}
+                  onClose={() => { try { history.back(); } catch { setMapOpen(false); } }}
+                  onJoin={() => { window.location.href = "/mes-cartes?tab=decouvrir"; }}
+                />
               )}
               {m.horaires && (() => {
                 const todayPl = m.horaires![todayKey] || [];
