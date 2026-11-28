@@ -79,6 +79,7 @@ export default function MarchandPage() {
   const { id } = useParams<{ id: string }>();
   const [mapOpen, setMapOpen] = useState(false);
   const [allM, setAllM] = useState<DiscoverMerchant[]>([]);
+  const [regIds, setRegIds] = useState<string[]>([]);
   function openMap() {
     try { history.pushState({ mapOverlay: true }, ""); } catch { /* */ }
     setMapOpen(true);
@@ -89,10 +90,14 @@ export default function MarchandPage() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const x = d.data() as any;
         if (x.is_test || x.latitude == null || x.longitude == null) return;
-        list.push({ id: d.id, nom: x.nom, couleur: x.couleur_principale || "#5B7CFA", logoUrl: x.logo_url || undefined, categorie: x.categorie, ville: x.ville, latitude: x.latitude, longitude: x.longitude, banner: x.strip_url || undefined, objectif: x.objectif_tampons, reward: x.nom_recompense, mapsUrl: x.maps_url || undefined });
+        list.push({ id: d.id, nom: x.nom || "Établissement", couleur: x.apple_bg_color || x.couleur_principale || "#1C1C1E", logoUrl: x.logo_url || undefined, categorie: x.categorie, ville: x.ville, latitude: x.latitude, longitude: x.longitude, banner: x.strip_url || undefined, objectif: (x.mode_recompense === "flex" ? x.palier_intermediaire : x.objectif_tampons) || undefined, reward: (x.mode_recompense === "flex" ? x.nom_recompense_petit : x.nom_recompense) || undefined, mapsUrl: x.maps_url || undefined });
       });
       setAllM(list);
     }).catch(() => {});
+    // Marchands déjà rejoints → « Voir la carte » au lieu de « Rejoindre »
+    const ph = typeof window !== "undefined" ? localStorage.getItem(PHONE_KEY) : null;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (ph) getDocs(query(collection(db, "clients"), where("telephone", "==", ph))).then(s => setRegIds(s.docs.map(d => (d.data() as any).marchand_id).filter(Boolean))).catch(() => {});
   }
   // Retour (bouton/ swipe) ferme la map ouverte sans quitter la page marchand
   useEffect(() => {
@@ -331,7 +336,7 @@ export default function MarchandPage() {
               {mapOpen && (
                 <DiscoverMap
                   merchants={allM.length ? allM : [{ id, nom: m.nom, couleur, logoUrl: m.logo_url || undefined, latitude: m.latitude!, longitude: m.longitude!, banner: m.strip_url || undefined, mapsUrl: m.maps_url || undefined }]}
-                  registeredIds={[id]}
+                  registeredIds={regIds.length ? regIds : [id]}
                   focusId={id}
                   onClose={() => { try { history.back(); } catch { setMapOpen(false); } }}
                   onJoin={() => { window.location.href = "/mes-cartes?tab=decouvrir"; }}

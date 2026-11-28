@@ -194,10 +194,10 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin, focusId,
 
       {/* Fiche au tap */}
       {selected && (
-        <div style={{ position: "absolute", left: 10, right: 10, bottom: 10, background: "#fff", borderRadius: 18, overflow: "hidden", boxShadow: "0 8px 30px rgba(0,0,0,0.18)" }}>
+        <div style={{ position: "absolute", left: 10, right: 10, bottom: onClose ? "max(20px, env(safe-area-inset-bottom))" : 10, background: "#fff", borderRadius: 18, overflow: "hidden", boxShadow: "0 8px 30px rgba(0,0,0,0.18)" }}>
           <div style={{ height: 76, background: selected.banner ? `center/cover url(${selected.banner})` : selected.couleur }} />
           <div style={{ padding: "0 14px 14px", position: "relative" }}>
-            <div style={{ position: "absolute", top: -20, left: 14, width: 42, height: 42, borderRadius: 11, border: "2px solid white", background: selected.couleur, display: "flex", alignItems: "center", justifyContent: "center", backgroundImage: selected.logoUrl ? `url(${selected.logoUrl})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
+            <div style={{ position: "absolute", top: -20, left: 14, width: 42, height: 42, borderRadius: 11, border: "2px solid white", background: selected.couleur, display: selected.id === focusId ? "none" : "flex", alignItems: "center", justifyContent: "center", backgroundImage: selected.logoUrl ? `url(${selected.logoUrl})` : undefined, backgroundSize: "cover", backgroundPosition: "center" }}>
               {!selected.logoUrl && <span style={{ fontSize: 16, fontWeight: 700, color: "white" }}>{selected.nom[0]?.toUpperCase()}</span>}
             </div>
             <div style={{ paddingTop: 28 }}>
@@ -206,7 +206,9 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin, focusId,
               {selected.objectif && <p style={{ fontSize: 13, color: "#6E7A8A", marginTop: 6 }}>{selected.objectif} tampons → {selected.reward || "récompense"}</p>}
             </div>
             <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-              {itineraire && <a href={itineraire} target="_blank" rel="noopener noreferrer" style={{ flex: 1, textAlign: "center", padding: "11px 0", borderRadius: 12, background: "rgba(142,155,181,0.12)", color: "#1C2333", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>Itinéraire</a>}
+              {itineraire && <a href={itineraire} target="_blank" rel="noopener noreferrer" style={selected.id === focusId
+                ? { flex: 1, textAlign: "center", padding: "14px 0", borderRadius: 13, background: selected.couleur, color: "#fff", fontSize: 15, fontWeight: 700, textDecoration: "none" }
+                : { flex: 1, textAlign: "center", padding: "11px 0", borderRadius: 12, background: "rgba(142,155,181,0.12)", color: "#1C2333", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>Itinéraire</a>}
               {/* Sur sa propre page (marchand focalisé) : uniquement Itinéraire */}
               {selected.id !== focusId && (membre ? (
                 <a href={`/c/${selected.id}`} style={{ flex: 1, textAlign: "center", padding: "11px 0", borderRadius: 12, background: selected.couleur, color: "#fff", fontSize: 13, fontWeight: 600, textDecoration: "none" }}>Voir la carte</a>
