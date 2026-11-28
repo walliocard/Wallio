@@ -116,6 +116,52 @@ export default function MesCartesPage() {
   const [catFilter, setCatFilter] = useState("tous");
   const router = useRouter();
 
+  // ── Splash animé (app cliente native uniquement) : relais depuis le splash natif ──
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const splashRef = useRef<any>(null);
+  const splashDoneRef = useRef(false);
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const cap = (window as any).Capacitor;
+    if (!cap?.isNativePlatform?.()) return; // web / PWA : aucun effet
+    let active = true;
+    const finishSplash = () => {
+      if (splashDoneRef.current || !splashRef.current) return;
+      splashDoneRef.current = true;
+      splashRef.current.finish({ to: "home" });
+    };
+    (async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const mod = await import("@/lib/wallio-splash") as any;
+        const WallioSplash = mod.WallioSplash ?? mod.default;
+        const splash = WallioSplash.mount({ fallback: "home" }); // W Wallio vectoriel intégré
+        if (!active) return;
+        splashRef.current = splash;
+        await splash.ready;
+        try {
+          const { Capacitor } = await import("@capacitor/core");
+          if (Capacitor.isPluginAvailable("SplashScreen")) {
+            const { SplashScreen } = await import("@capacitor/splash-screen");
+            await SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => {});
+          }
+        } catch { /* */ }
+        if (stepRef.current !== "loading") finishSplash(); // page déjà prête
+        setTimeout(finishSplash, 6000);                    // failsafe
+      } catch { /* */ }
+    })();
+    return () => { active = false; };
+  }, []);
+  // Termine le splash dès que la page quitte l'état "loading"
+  useEffect(() => {
+    if (step !== "loading" && splashRef.current && !splashDoneRef.current) {
+      splashDoneRef.current = true;
+      splashRef.current.finish({ to: "home" });
+    }
+  }, [step]);
+
   // Ouverture directe sur un onglet via l'URL (ex. /mes-cartes?tab=map)
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
