@@ -139,6 +139,23 @@ input[type="date"] {
 
 .tab-indicator { transition: transform 0.32s cubic-bezier(.32,.72,0,1); }
 
+/* Transitions de route directionnelles (app cliente native — voir app/template.tsx).
+   PAS de fill-mode : le transform revient à `none` après l'anim, sinon les éléments
+   position:fixed (barre de nav) resteraient cassés. */
+@keyframes route-push {
+  from { opacity: .5; transform: translateX(100%); }
+  to   { opacity: 1;  transform: translateX(0); }
+}
+@keyframes route-pop {
+  from { opacity: .5; transform: translateX(-30%); }
+  to   { opacity: 1;  transform: translateX(0); }
+}
+.route-trans { will-change: transform, opacity; backface-visibility: hidden; }
+.route-push  { animation: route-push 0.34s cubic-bezier(.32,.72,0,1); }
+.route-pop   { animation: route-pop  0.34s cubic-bezier(.32,.72,0,1); }
+/* Le wrapper du template gère déjà la transition → éviter la double animation */
+.route-trans .page-enter { animation: none; }
+
 @keyframes reward-pulse {
   0%, 100% { transform: scale(1); opacity: 1; }
   50%      { transform: scale(1.05); opacity: 0.9; }
@@ -146,7 +163,7 @@ input[type="date"] {
 .reward-ready { animation: reward-pulse 2.2s ease-in-out infinite; transform-origin: left center; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .tab-fade { animation: none; }
+  .page-enter, .tab-fade, .route-push, .route-pop { animation: none; }
   .tab-indicator { transition: none; }
   .reward-ready { animation: none; }
 }
