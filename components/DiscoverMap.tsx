@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -173,7 +174,7 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin, focusId,
       ? (isIOS() ? `https://maps.apple.com/?daddr=${selected.latitude},${selected.longitude}` : `https://www.google.com/maps/dir/?api=1&destination=${selected.latitude},${selected.longitude}`)
       : null;
 
-  return (
+  const content = (
     <div style={onClose
       ? { position: "fixed", inset: 0, zIndex: 3000, height: "100dvh", overflow: "hidden", background: "#F7F7FA" }
       : { position: "relative", height: "66vh", borderRadius: 22, overflow: "hidden", border: "1px solid rgba(142,155,181,0.14)" }}>
@@ -218,4 +219,7 @@ export default function DiscoverMap({ merchants, registeredIds, onJoin, focusId,
       )}
     </div>
   );
+
+  // Plein écran : porté sur document.body pour échapper au wrapper transformé (route-trans)
+  return onClose ? createPortal(content, document.body) : content;
 }
