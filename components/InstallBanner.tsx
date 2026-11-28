@@ -12,7 +12,11 @@ export default function InstallBanner() {
     const standalone =
       window.matchMedia("(display-mode: standalone)").matches ||
       (navigator as unknown as Record<string, unknown>).standalone === true;
-    if (standalone) return;
+    // Dans l'app native (Capacitor) → jamais proposer d'installer la PWA
+    const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+    const isNativeApp =
+      !!cap?.isNativePlatform?.() || /WallioClient/.test(navigator.userAgent);
+    if (standalone || isNativeApp) return;
 
     const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
     setIsIos(ios);
