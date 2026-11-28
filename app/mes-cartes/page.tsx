@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { collection, query, where, onSnapshot, doc, getDoc, getDocs, updateDoc } from "firebase/firestore";
@@ -116,29 +116,32 @@ export default function MesCartesPage() {
   const [catFilter, setCatFilter] = useState("tous");
   const router = useRouter();
 
-  // ── Splash animé (app cliente native uniquement) : relais depuis le splash natif ──
+  // ── Splash animé (app cliente native uniquement) ──
+  // Montré UNE fois par lancement (cold open) + après connexion PIN.
+  // Jamais au retour de navigation (ex. page marchand → mes-cartes).
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const splashRef = useRef<any>(null);
-  const splashDoneRef = useRef(false);
   const stepRef = useRef(step);
   stepRef.current = step;
-  useEffect(() => {
+
+  const finishSplash = useCallback(() => {
+    const s = splashRef.current;
+    if (!s) return;
+    splashRef.current = null;
+    try { s.finish({ to: "home" }); } catch { /* */ }
+  }, []);
+
+  const startSplash = useCallback(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cap = (window as any).Capacitor;
-    if (!cap?.isNativePlatform?.()) return; // web / PWA : aucun effet
-    let active = true;
-    const finishSplash = () => {
-      if (splashDoneRef.current || !splashRef.current) return;
-      splashDoneRef.current = true;
-      splashRef.current.finish({ to: "home" });
-    };
+    if (!cap?.isNativePlatform?.() || splashRef.current) return; // web/PWA ou déjà en cours
     (async () => {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const mod = await import("@/lib/wallio-splash") as any;
         const WallioSplash = mod.WallioSplash ?? mod.default;
-        const splash = WallioSplash.mount({ fallback: "home" }); // W Wallio vectoriel intégré
-        if (!active) return;
+        // Même image que le splash natif → handoff invisible (pas de double splash)
+        const splash = WallioSplash.mount({ iconSrc: "/wallio-instagram-profil.png", fallback: "home" });
         splashRef.current = splash;
         await splash.ready;
         try {
@@ -148,19 +151,28 @@ export default function MesCartesPage() {
             await SplashScreen.hide({ fadeOutDuration: 0 }).catch(() => {});
           }
         } catch { /* */ }
-        if (stepRef.current !== "loading") finishSplash(); // page déjà prête
-        setTimeout(finishSplash, 6000);                    // failsafe
+        if (stepRef.current === "main") finishSplash(); // cartes déjà prêtes (cache)
+        setTimeout(finishSplash, 7000);                 // failsafe
       } catch { /* */ }
     })();
-    return () => { active = false; };
-  }, []);
-  // Termine le splash dès que la page quitte l'état "loading"
+  }, [finishSplash]);
+
+  // Cold open : une seule fois par lancement d'app (flag session), si on charge des cartes
   useEffect(() => {
-    if (step !== "loading" && splashRef.current && !splashDoneRef.current) {
-      splashDoneRef.current = true;
-      splashRef.current.finish({ to: "home" });
-    }
-  }, [step]);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (!(window as any).Capacitor?.isNativePlatform?.()) return;
+    try {
+      if (sessionStorage.getItem("wallio_splash_shown") === "1") return; // déjà montré ce lancement
+      sessionStorage.setItem("wallio_splash_shown", "1");
+    } catch { /* */ }
+    if (stepRef.current === "login") return; // pas connecté → écran login direct, pas de splash
+    startSplash();
+  }, [startSplash]);
+
+  // Termine le splash quand l'écran principal est prêt
+  useEffect(() => {
+    if (step === "main") finishSplash();
+  }, [step, finishSplash]);
 
   // Ouverture directe sur un onglet via l'URL (ex. /mes-cartes?tab=map)
   useEffect(() => {
@@ -461,6 +473,7 @@ export default function MesCartesPage() {
         const data = await res.json();
         if (data.ok) {
           localStorage.setItem(VERIFIED_KEY, "1");
+          startSplash(); // splash à la place du spinner
           await loadCards(phone);
         } else {
           setPinError("Code incorrect. Réessayez."); setPinInput("");
@@ -474,6 +487,7 @@ export default function MesCartesPage() {
       const data = await res.json();
       if (data.ok) {
         localStorage.setItem(VERIFIED_KEY, "1");
+        startSplash(); // splash à la place du spinner
         await loadCards(phone);
       } else {
         setPinError("Code incorrect. Réessayez.");
@@ -495,6 +509,7 @@ export default function MesCartesPage() {
       const data = await res.json();
       if (data.ok) {
         localStorage.setItem(VERIFIED_KEY, "1");
+        startSplash(); // splash à la place du spinner
         await loadCards(phone);
       } else { setPinError("Erreur. Réessayez."); }
     } catch { setPinError("Erreur. Réessayez."); }
