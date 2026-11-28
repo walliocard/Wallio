@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 // Transitions de route façon iOS, UNIQUEMENT dans l'app cliente native (marqueur UA
 // "WallioClient"). Pro (app native marchande) et le web/PWA ne sont pas affectés.
@@ -18,6 +19,7 @@ if (typeof window !== "undefined") {
 }
 
 export default function Template({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const firstEver = !hasHydrated;
   useEffect(() => { hasHydrated = true; }, []);
 
@@ -29,6 +31,31 @@ export default function Template({ children }: { children: React.ReactNode }) {
     navWasPop = false; // consommé
     return d;
   });
+
+  // Swipe-back gestuel (app cliente native) : glissé depuis le bord gauche → retour.
+  // Déclenche history.back() → popstate → animation "pop". Seuil bord ≤ 24px pour ne
+  // pas gêner le scroll horizontal (carrousels, pan de la map).
+  useEffect(() => {
+    if (!isClientApp) return;
+    let sx = 0, sy = 0, track = false;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      track = t.clientX <= 24;
+      sx = t.clientX; sy = t.clientY;
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!track) return;
+      track = false;
+      const t = e.changedTouches[0];
+      if (t.clientX - sx > 70 && Math.abs(t.clientY - sy) < 60) router.back();
+    };
+    window.addEventListener("touchstart", onStart, { passive: true });
+    window.addEventListener("touchend", onEnd, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", onStart);
+      window.removeEventListener("touchend", onEnd);
+    };
+  }, [isClientApp, router]);
 
   if (firstEver || !isClientApp) return <>{children}</>; // 1er rendu / Pro / web : direct
   return (

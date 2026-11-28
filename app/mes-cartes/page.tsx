@@ -141,7 +141,7 @@ export default function MesCartesPage() {
         const mod = await import("@/lib/wallio-splash") as any;
         const WallioSplash = mod.WallioSplash ?? mod.default;
         // Même image que le splash natif → handoff invisible (pas de double splash)
-        const splash = WallioSplash.mount({ iconSrc: "/wallio-instagram-profil.png", fallback: "home" });
+        const splash = WallioSplash.mount({ iconSrc: "/wallio-instagram-profil.png", iconSize: 200, fallback: "home" });
         splashRef.current = splash;
         await splash.ready;
         try {
