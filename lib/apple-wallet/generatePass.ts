@@ -104,7 +104,9 @@ export function generatePassJson(input: PassInput): object {
         // message_push : valeur affichée au dos
         // notif_id : toujours présent dans le pass — garantit que changeMessage se déclenche dès la 1ère notif
         { key: "message_push", label: "OFFRE", value: input.messagePush || "", ...(input.messagePush ? { changeMessage: "%@" } : {}) },
-        { key: "notif_id", label: "DERNIÈRE NOTIFICATION", value: input.notifSentAt ? (() => { try { return new Date(input.notifSentAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }); } catch { return input.notifSentAt; } })() : "—", changeMessage: input.messagePush || "Nouveau message" },
+        // Valeur avec l'HEURE (à la seconde) → change à chaque envoi même le même jour,
+        // sinon iOS ne détecte aucun changement et affiche le générique « Votre carte a été modifiée ».
+        { key: "notif_id", label: "DERNIÈRE NOTIFICATION", value: input.notifSentAt ? (() => { try { return new Date(input.notifSentAt).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return input.notifSentAt; } })() : "—", changeMessage: input.messagePush || "Nouveau message" },
         ...(input.backInfo ? [{ key: "info", label: "À PROPOS", value: input.backInfo }] : []),
         ...backAux,
         { key: "mes_cartes", label: "MES CARTES WALLIO", value: "https://app.walliocard.com/mes-cartes" },
