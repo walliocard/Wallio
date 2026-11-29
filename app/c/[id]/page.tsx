@@ -265,7 +265,17 @@ export default function MarchandPage() {
                 <span>Dans {walletLabel}</span>
               </div>
             ) : (
-              <a href={walletHref} aria-label={`Ajouter à ${walletLabel}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
+              <a href={walletHref} aria-label={`Ajouter à ${walletLabel}`}
+                onClick={(e) => {
+                  // WKWebView (app native Capacitor) ne sait pas présenter un .pkpass :
+                  // on ouvre l'URL dans le navigateur système qui affiche "Ajouter au Wallet".
+                  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+                  if (cap?.isNativePlatform?.()) {
+                    e.preventDefault();
+                    window.open(`${window.location.origin}${walletHref}`, "_blank");
+                  }
+                }}
+                style={{ display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={walletBadge} alt={`Ajouter à ${walletLabel}`} style={{ height: 52, width: "auto" }} />
               </a>
