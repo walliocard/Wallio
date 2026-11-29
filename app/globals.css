@@ -156,6 +156,11 @@ input[type="date"] {
 /* Le wrapper du template gère déjà la transition → éviter la double animation */
 .route-trans .page-enter { animation: none; }
 
+/* Crossfade squelette → contenu réel (évite l'apparition sèche au chargement).
+   Non désactivé dans .route-trans : le fondu reste même pendant la transition de route. */
+@keyframes content-fade { from { opacity: 0; } to { opacity: 1; } }
+.content-fade { animation: content-fade 0.22s ease both; }
+
 @keyframes reward-pulse {
   0%, 100% { transform: scale(1); opacity: 1; }
   50%      { transform: scale(1.05); opacity: 0.9; }
@@ -163,7 +168,7 @@ input[type="date"] {
 .reward-ready { animation: reward-pulse 2.2s ease-in-out infinite; transform-origin: left center; }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-enter, .tab-fade, .route-push, .route-pop { animation: none; }
+  .page-enter, .tab-fade, .route-push, .route-pop, .content-fade { animation: none; }
   .tab-indicator { transition: none; }
   .reward-ready { animation: none; }
 }
