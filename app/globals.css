@@ -142,10 +142,11 @@ input[type="date"] {
 /* Transitions de route directionnelles (app cliente native — voir app/template.tsx).
    PAS de fill-mode : le transform revient à `none` après l'anim, sinon les éléments
    position:fixed (barre de nav) resteraient cassés. */
-/* Entrée (push) : apparition douce — fondu + léger mouvement, pas de slide sec. */
+/* Entrée (push) : léger mouvement seul, SANS fondu d'opacité (le fondu sur toute la
+   page se lit comme un voile blanc sur fond clair). */
 @keyframes route-push {
-  from { opacity: 0; transform: translateY(8px) scale(.985); }
-  to   { opacity: 1; transform: none; }
+  from { transform: translateY(10px) scale(.99); }
+  to   { transform: none; }
 }
 @keyframes route-pop {
   from { opacity: .5; transform: translateX(-30%); }
