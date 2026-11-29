@@ -294,9 +294,29 @@ export default function MesCartesPage() {
     const q = query(collection(db, "clients"), where("telephone", "==", fullPhone));
     let firstSnapshot = true;
 
+    // Garde-fou : un compte neuf (sortant de /inscription) n'a encore aucune carte.
+    // Si seul le snapshot cache vide arrive et que le snapshot serveur tarde,
+    // on ne reste pas bloqué sur le spinner — on bascule sur l'écran principal.
+    const emptyFallback = setTimeout(() => {
+      if (!firstSnapshot) return; // un snapshot a déjà pris la main
+      const savedPrenom = localStorage.getItem(PRENOM_KEY);
+      if (savedPrenom) {
+        setPrenom(savedPrenom);
+        setNom(localStorage.getItem(NOM_KEY) || "");
+        setDob(localStorage.getItem(DOB_KEY) || "");
+        registeredIdsRef.current = [];
+        setupMerchantsListener();
+        setTab("decouvrir");
+        setStep("main");
+      }
+      setFetching(false);
+      firstSnapshot = false;
+    }, 3000);
+
     unsubRef.current = onSnapshot(q, async (snap) => {
       // Snapshot vide depuis le cache IndexedDB = Firestore pas encore prêt, on attend le serveur
       if (snap.empty && snap.metadata.fromCache) return;
+      clearTimeout(emptyFallback);
 
       if (snap.empty) {
         // Nouveau client venant de /inscription — profil en localStorage mais pas encore de carte
@@ -421,7 +441,7 @@ export default function MesCartesPage() {
         setFetching(false);
         firstSnapshot = false;
       }
-    }, () => { setNotFound(true); setStep("login"); setFetching(false); });
+    }, () => { clearTimeout(emptyFallback); setNotFound(true); setStep("login"); setFetching(false); });
   }
 
 

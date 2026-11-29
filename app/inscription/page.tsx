@@ -9,6 +9,7 @@ const NOM_KEY    = "wallio_client_nom";
 const DOB_KEY    = "wallio_client_dob";
 const EMAIL_KEY  = "wallio_client_email";
 const PIN_KEY    = "wallio_client_pin";
+const VERIFIED_KEY = "wallio_client_verified";
 
 const PAYS = [
   { code: "+212", flag: "🇲🇦", label: "Maroc" },
@@ -61,6 +62,9 @@ export default function InscriptionClientPage() {
     if (form.dob)   localStorage.setItem(DOB_KEY,   form.dob);
     if (form.email) localStorage.setItem(EMAIL_KEY, form.email.trim());
     // PIN non stocké en localStorage — sécurisé dans wallio_users (Firestore)
+    // Le PIN vient d'être créé sur cet appareil → compte déjà vérifié,
+    // inutile de le redemander à l'arrivée sur /mes-cartes.
+    localStorage.setItem(VERIFIED_KEY, "1");
     router.push("/mes-cartes");
   }
 
@@ -114,13 +118,20 @@ export default function InscriptionClientPage() {
                 />
               </div>
 
-              <input
-                type="date" placeholder="Date de naissance" value={form.dob}
-                onChange={e => setForm(f => ({ ...f, dob: e.target.value }))}
-                style={{ ...input, WebkitAppearance: "none", appearance: "none", minWidth: 0, maxWidth: "100%" } as React.CSSProperties}
-                onFocus={e => (e.target.style.borderColor = "#5B7CFA")}
-                onBlur={e => (e.target.style.borderColor = "rgba(142,155,181,0.25)")}
-              />
+              <div style={{ position: "relative" }}>
+                <input
+                  type="date" value={form.dob}
+                  onChange={e => setForm(f => ({ ...f, dob: e.target.value }))}
+                  style={{ ...input, WebkitAppearance: "none", appearance: "none", minWidth: 0, maxWidth: "100%", color: form.dob ? "#1C2333" : "transparent" } as React.CSSProperties}
+                  onFocus={e => (e.target.style.borderColor = "#5B7CFA")}
+                  onBlur={e => (e.target.style.borderColor = "rgba(142,155,181,0.25)")}
+                />
+                {!form.dob && (
+                  <span style={{ position: "absolute", left: 16, top: "50%", transform: "translateY(-50%)", color: "#8E9BB5", fontSize: 16, pointerEvents: "none" }}>
+                    Date de naissance
+                  </span>
+                )}
+              </div>
 
               <input
                 type="email" placeholder="Email" required value={form.email}
