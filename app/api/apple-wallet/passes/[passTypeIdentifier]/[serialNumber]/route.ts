@@ -142,6 +142,10 @@ export async function GET(
       "Content-Type": "application/vnd.apple.pkpass",
       "Last-Modified": lastModified,
       "Content-Length": String(pkpass.length),
+      // Jamais de cache (Cloudflare/Vercel) : iOS doit toujours recevoir le pass frais,
+      // sinon un pass périmé masque le changement → notif générique « carte modifiée ».
+      "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+      "Pragma": "no-cache",
     },
   });
 }

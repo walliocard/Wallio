@@ -497,7 +497,7 @@ export default function NotificationsPage() {
           style={{ background: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}
           onClick={() => setShowExpirySheet(false)}>
           <div className="w-full rounded-t-3xl p-6"
-            style={{ background: "var(--bg)", animation: "slide-up 0.3s cubic-bezier(0.34,1.06,0.64,1)", paddingBottom: "max(24px, env(safe-area-inset-bottom))" }}
+            style={{ background: "var(--bg)", animation: "slide-up 0.3s cubic-bezier(0.34,1.06,0.64,1)", paddingBottom: "calc(var(--tab-h, 49px) + env(safe-area-inset-bottom, 0px) + 24px)" }}
             onClick={e => e.stopPropagation()}>
             <div className="w-10 h-1 rounded-full mx-auto mb-5" style={{ background: "var(--border)" }} />
             <p className="text-[17px] font-semibold mb-5" style={{ color: "var(--fg)" }}>Choisir une date</p>
