@@ -103,7 +103,8 @@ export function generatePassJson(input: PassInput): object {
         // message_push : valeur affichée au dos. notif_id change à chaque envoi → garantit la notif lock screen même si le texte est identique
         // message_push : valeur affichée au dos
         // notif_id : toujours présent dans le pass — garantit que changeMessage se déclenche dès la 1ère notif
-        { key: "message_push", label: "OFFRE", value: input.messagePush || "", ...(input.messagePush ? { changeMessage: "%@" } : {}) },
+        // Affichage « OFFRE » au dos — PAS de changeMessage (sinon la date/heure du champ déclencheur polluerait, et 2 champs changeraient).
+        { key: "message_push", label: "OFFRE", value: input.messagePush || "" },
         // Valeur avec l'HEURE (à la seconde) → change à chaque envoi même le même jour,
         // sinon iOS ne détecte aucun changement et affiche le générique « Votre carte a été modifiée ».
         { key: "notif_id", label: "DERNIÈRE NOTIFICATION", value: input.notifSentAt ? (() => { try { return new Date(input.notifSentAt).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return input.notifSentAt; } })() : "—", changeMessage: input.messagePush || "Nouveau message" },

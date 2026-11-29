@@ -99,6 +99,9 @@ export async function GET(
       return base || undefined;
     })(),
     description: m.apple_description || undefined,
+    // Horodatage du dernier envoi → fait changer le champ déclencheur (last_notif) à chaque notif,
+    // pour que le changeMessage parte même si le texte est identique (sinon notif générique).
+    notifSentAt: (m.notif_sent_at as string | undefined) || undefined,
     locations: m.apple_location ? [m.apple_location as { latitude: number; longitude: number; relevantText?: string }] : undefined,
     messagePush: (() => {
       // Priorité 1 : message anniversaire si birthday_bonus actif sur ce client
