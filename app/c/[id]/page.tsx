@@ -398,13 +398,6 @@ export default function MarchandPage() {
             </div>
           </>)}
 
-          {/* Notifications du commerce */}
-          {membre && (
-            <a href={`/preferences/${carte!.walletId}`} style={{ ...cardStyle, padding: "6px 16px", textDecoration: "none", color: FG }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 0", fontSize: 14, fontWeight: 500 }}><Pi name="bell" couleur={couleur} /><div style={{ flex: 1 }}>Notifications de {m.nom}</div><em style={{ fontStyle: "normal", fontSize: 13, color: FG3 }}>{carte!.notifOn ? "Activées" : "Désactivées"}</em></div>
-            </a>
-          )}
-
           {membre && <div onClick={() => setQuitConfirm(true)} style={{ textAlign: "center", color: "#FF3B30", fontSize: 14, fontWeight: 500, opacity: 0.8, padding: "22px 0 40px", cursor: "pointer" }}>Quitter le programme</div>}
         </div>
       </div>

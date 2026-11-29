@@ -62,7 +62,6 @@ export default function ProfilPage() {
   const [editPrenom, setEditPrenom] = useState(false);
   const [prenomDraft, setPrenomDraft] = useState("");
   const [editDob, setEditDob] = useState(false);
-  const [showCommerces, setShowCommerces] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -125,6 +124,16 @@ export default function ProfilPage() {
   async function disableAllNotifs() {
     setComptes(prev => prev.map(c => ({ ...c, notifOn: false })));
     await Promise.all(comptes.map(c => fetch("/api/client-notif", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: c.walletId, fcm_token: null }) }).catch(() => {})));
+  }
+  async function enableAllNotifs() {
+    if (!("Notification" in window)) return;
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") return;
+    const { registerFcmToken } = await import("@/lib/fcm");
+    const token = await registerFcmToken();
+    if (!token) return;
+    setComptes(prev => prev.map(c => ({ ...c, notifOn: true })));
+    await Promise.all(comptes.map(c => fetch("/api/client-notif", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: c.walletId, fcm_token: token }) }).catch(() => {})));
   }
   function logout() {
     [PHONE_KEY, VERIFIED_KEY, PRENOM_KEY, NOM_KEY, DOB_KEY, "wallio_client_email", "wallio_client_pin"].forEach(k => localStorage.removeItem(k));
@@ -192,18 +201,9 @@ export default function ProfilPage() {
           {/* Notifications */}
           <Label>Notifications</Label>
           <Card>
-            <Row label="Recevoir les notifications" right={comptesReady
-              ? <Toggle on={notifGlobalOn} onChange={() => { if (notifGlobalOn) disableAllNotifs(); else setShowCommerces(true); }} />
+            <Row label="Recevoir les notifications" last right={comptesReady
+              ? <Toggle on={notifGlobalOn} onChange={() => { if (notifGlobalOn) disableAllNotifs(); else enableAllNotifs(); }} />
               : <span style={{ width: 44, height: 26, borderRadius: 100, background: "rgba(142,155,181,0.2)", display: "inline-block" }} />} />
-            <Row label="Par commerce" last={!showCommerces} right={<Chevron />} onClick={() => setShowCommerces(v => !v)} />
-            {showCommerces && comptes.map((c, i) => (
-              <Row key={c.walletId} last={i === comptes.length - 1}
-                label={<span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-                  {c.logoUrl ? <img src={c.logoUrl} alt="" style={{ width: 26, height: 26, borderRadius: 7, objectFit: "contain", background: "rgba(142,155,181,0.1)" }} /> : <span style={{ width: 26, height: 26, borderRadius: 7, background: LAV }} />}
-                  {c.marchandNom}
-                </span>}
-                right={<>{c.notifOn ? "Activées" : "Désactivées"} <Chevron /></>} href={`/preferences/${c.walletId}`} />
-            ))}
           </Card>
 
           {/* Préférences */}
