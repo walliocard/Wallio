@@ -72,9 +72,12 @@ export function generatePassJson(input: PassInput): object {
   const memberBase = `${input.clientPrenom} ${input.clientNom}`.trim();
   const notifMs = input.notifSentAt ? Date.parse(input.notifSentAt) : NaN;
   const ZWSP = "\u200B"; // espace de largeur nulle (invisible)
-  const memberValue = input.messagePush && Number.isFinite(notifMs)
-    ? memberBase + ZWSP.repeat((notifMs % 61) + 1)
-    : memberBase;
+  // message_push (DOS) + marqueur invisible d\u00E9riv\u00E9 de l'horodatage \u2192 la valeur change \u00E0 CHAQUE
+  // envoi m\u00EAme texte identique. changeMessage "%@" (m\u00E9canisme historique qui marche) affiche la
+  // valeur = le message (les caract\u00E8res invisibles ne s'affichent pas). Reconstruit, jamais accumul\u00E9.
+  const messagePushValue = input.messagePush
+    ? input.messagePush + (Number.isFinite(notifMs) ? ZWSP.repeat((notifMs % 61) + 1) : "")
+    : "";
 
   return {
     formatVersion: 1,
@@ -107,14 +110,12 @@ export function generatePassJson(input: PassInput): object {
         {
           key: "member",
           label: (input.memberLabel ?? "MEMBRE").toUpperCase(),
-          value: memberValue,
-          // Le changeMessage (= le message) s'affiche quand la valeur change (marqueur invisible à l'envoi)
-          ...(input.messagePush ? { changeMessage: input.messagePush } : {}),
+          value: memberBase,
         },
       ],
       auxiliaryFields,
       backFields: [
-        { key: "message_push", label: "OFFRE", value: input.messagePush || "" },
+        { key: "message_push", label: "OFFRE", value: messagePushValue, ...(input.messagePush ? { changeMessage: "%@" } : {}) },
         ...(input.backInfo ? [{ key: "info", label: "À PROPOS", value: input.backInfo }] : []),
         ...backAux,
         { key: "mes_cartes", label: "MES CARTES WALLIO", value: "https://app.walliocard.com/mes-cartes" },
