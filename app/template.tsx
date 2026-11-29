@@ -70,7 +70,8 @@ export default function Template({ children }: { children: React.ReactNode }) {
       const p = Math.max(0, Math.min(1, x / W()));
       el.style.transform = x ? `translateX(${x}px)` : "";
       el.style.boxShadow = x ? `-14px 0 36px rgba(0,0,0,${0.18 * (1 - p)})` : "";
-      backdrop.style.opacity = `${0.28 * (1 - p)}`;
+      // Le fond sombre n'apparaît QUE lorsque la page glisse (x>0) ; nul au repos.
+      backdrop.style.opacity = `${0.28 * p}`;
     }
 
     function settleBack() {
