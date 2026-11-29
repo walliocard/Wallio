@@ -64,6 +64,18 @@ export function generatePassJson(input: PassInput): object {
 
   const auxiliaryFields = [...frontAux];
 
+  // Déclencheur de la notif MARCHAND (messagePush) : un marqueur invisible (zero-width space)
+  // sur le champ RECTO « MEMBRE », dont le nombre dérive de l'horodatage d'envoi → la valeur
+  // CHANGE à chaque notif (même texte identique), reconstruite à zéro (jamais d'accumulation).
+  // iOS n'affiche le changeMessage que si un champ du RECTO change → c'est ce qui le force.
+  // N'affecte QUE les messages marchands : l'ajout de tampon garde sa propre notif intacte.
+  const memberBase = `${input.clientPrenom} ${input.clientNom}`.trim();
+  const notifMs = input.notifSentAt ? Date.parse(input.notifSentAt) : NaN;
+  const ZWSP = "\u200B"; // espace de largeur nulle (invisible)
+  const memberValue = input.messagePush && Number.isFinite(notifMs)
+    ? memberBase + ZWSP.repeat((notifMs % 61) + 1)
+    : memberBase;
+
   return {
     formatVersion: 1,
     passTypeIdentifier: process.env.APPLE_PASS_TYPE_ID ?? "pass.com.walliocard.loyalty",
@@ -95,16 +107,14 @@ export function generatePassJson(input: PassInput): object {
         {
           key: "member",
           label: (input.memberLabel ?? "MEMBRE").toUpperCase(),
-          value: `${input.clientPrenom} ${input.clientNom}`.trim(),
+          value: memberValue,
+          // Le changeMessage (= le message) s'affiche quand la valeur change (marqueur invisible à l'envoi)
+          ...(input.messagePush ? { changeMessage: input.messagePush } : {}),
         },
       ],
       auxiliaryFields,
       backFields: [
         { key: "message_push", label: "OFFRE", value: input.messagePush || "" },
-        // Déclencheur de la notif : valeur = horodatage du dernier envoi → change à CHAQUE envoi
-        // (même texte/jour identique). iOS détecte le changement et affiche le changeMessage (= le message).
-        // Le bug qui avait cassé la notif : la route ne passait plus notif_sent_at → valeur figée "—".
-        { key: "notif_id", label: "DERNIÈRE NOTIFICATION", value: input.notifSentAt ? (() => { try { return new Date(input.notifSentAt).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return input.notifSentAt; } })() : "—", changeMessage: input.messagePush || "Nouveau message" },
         ...(input.backInfo ? [{ key: "info", label: "À PROPOS", value: input.backInfo }] : []),
         ...backAux,
         { key: "mes_cartes", label: "MES CARTES WALLIO", value: "https://app.walliocard.com/mes-cartes" },
