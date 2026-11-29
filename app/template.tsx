@@ -49,7 +49,12 @@ export default function Template({ children }: { children: React.ReactNode }) {
   // suit le doigt en temps réel, avec ombre de bord + fond assombri derrière. Relâché
   // au-delà du seuil (ou avec assez de vélocité) → retour ; sinon ressort en place.
   useEffect(() => {
-    if (!isClientApp) return;
+    // iOS uniquement : la WebView Capacitor n'a pas de retour gestuel natif.
+    // Sur Android, le swipe-bord + le bouton retour système s'en chargent déjà
+    // (ils déclenchent history.back → popstate → anim route-pop), donc on
+    // n'ajoute PAS notre geste pour éviter le double-retour.
+    const isIOS = typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent);
+    if (!isClientApp || !isIOS) return;
     const el0 = wrapRef.current;
     if (!el0) return;
     const el: HTMLDivElement = el0;
