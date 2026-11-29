@@ -62,13 +62,7 @@ export function generatePassJson(input: PassInput): object {
   const frontAux = allMarchandAux.slice(0, 3).map((f, i) => ({ key: `aux${i + 1}`, label: f.label.toUpperCase(), value: f.value }));
   const backAux  = allMarchandAux.slice(3).map((f, i)  => ({ key: `back_aux${i + 1}`, label: f.label.toUpperCase(), value: f.value }));
 
-  // Offre au RECTO quand un message est actif. C'est le SEUL endroit fiable : iOS ne
-  // remonte pas le changeMessage pour des champs du dos (backFields). "%@" affiche le
-  // message dans la notif. Le champ apparaît pendant l'offre puis disparaît à l'expiration.
-  const offerAux = input.messagePush
-    ? [{ key: "offer", label: "OFFRE", value: input.messagePush, changeMessage: "%@" }]
-    : [];
-  const auxiliaryFields = [...offerAux, ...frontAux].slice(0, 4);
+  const auxiliaryFields = [...frontAux];
 
   return {
     formatVersion: 1,
@@ -106,8 +100,11 @@ export function generatePassJson(input: PassInput): object {
       ],
       auxiliaryFields,
       backFields: [
-        // Offre aussi au dos (texte complet). Le DÉCLENCHEUR de la notif est le champ « offer » au RECTO.
         { key: "message_push", label: "OFFRE", value: input.messagePush || "" },
+        // Déclencheur de la notif : valeur = horodatage du dernier envoi → change à CHAQUE envoi
+        // (même texte/jour identique). iOS détecte le changement et affiche le changeMessage (= le message).
+        // Le bug qui avait cassé la notif : la route ne passait plus notif_sent_at → valeur figée "—".
+        { key: "notif_id", label: "DERNIÈRE NOTIFICATION", value: input.notifSentAt ? (() => { try { return new Date(input.notifSentAt).toLocaleString("fr-FR", { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }); } catch { return input.notifSentAt; } })() : "—", changeMessage: input.messagePush || "Nouveau message" },
         ...(input.backInfo ? [{ key: "info", label: "À PROPOS", value: input.backInfo }] : []),
         ...backAux,
         { key: "mes_cartes", label: "MES CARTES WALLIO", value: "https://app.walliocard.com/mes-cartes" },
