@@ -142,16 +142,17 @@ input[type="date"] {
 /* Transitions de route directionnelles (app cliente native — voir app/template.tsx).
    PAS de fill-mode : le transform revient à `none` après l'anim, sinon les éléments
    position:fixed (barre de nav) resteraient cassés. */
+/* Entrée (push) : apparition douce — fondu + léger mouvement, pas de slide sec. */
 @keyframes route-push {
-  from { opacity: .5; transform: translateX(100%); }
-  to   { opacity: 1;  transform: translateX(0); }
+  from { opacity: 0; transform: translateY(8px) scale(.985); }
+  to   { opacity: 1; transform: none; }
 }
 @keyframes route-pop {
   from { opacity: .5; transform: translateX(-30%); }
   to   { opacity: 1;  transform: translateX(0); }
 }
 .route-trans { will-change: transform, opacity; backface-visibility: hidden; }
-.route-push  { animation: route-push 0.34s cubic-bezier(.32,.72,0,1); }
+.route-push  { animation: route-push 0.30s cubic-bezier(.32,.72,0,1); }
 .route-pop   { animation: route-pop  0.34s cubic-bezier(.32,.72,0,1); }
 /* Le wrapper du template gère déjà la transition → éviter la double animation */
 .route-trans .page-enter { animation: none; }
