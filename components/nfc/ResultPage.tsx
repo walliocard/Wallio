@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Client, Marchand, TamponResult } from "@/lib/loyalty";
 import type { StampMerchant, StampResult } from "@/components/StampPage";
+import { APP_STORE_URL } from "@/lib/app-links";
 
 const GOOGLE_ENABLED = process.env.NEXT_PUBLIC_GOOGLE_WALLET_ENABLED === "true";
 
@@ -240,8 +241,11 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
     return () => { if (el) el.innerHTML = ""; };
   }, []);
   const onInstall = () => {
+    // iPhone : l'app existe sur l'App Store → téléchargement direct.
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) { window.location.href = APP_STORE_URL; return; }
+    // Android : pas encore de Play Store → feuille « ajouter à l'écran d'accueil ».
     const api = installApi.current;
-    if (api?.openSheet) api.openSheet(api.kind === "android" ? "android" : "ios");
+    if (api?.openSheet) api.openSheet("android");
   };
 
   // ── Fond derrière la Dynamic Island

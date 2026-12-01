@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { APP_STORE_URL } from "@/lib/app-links";
 
 export default function InstallBanner() {
   const [show, setShow] = useState(false);
@@ -84,30 +85,17 @@ export default function InstallBanner() {
       {/* Instructions */}
       <div style={{ margin: "0 14px 14px", padding: "12px 14px", borderRadius: 16, background: "rgba(255,255,255,0.65)", backdropFilter: "blur(12px)" }}>
         {isIos ? (
-          <div>
-            <p style={{ fontSize: 12, fontWeight: 600, color: "#1C2333", marginBottom: 8 }}>Comment installer sur iPhone :</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
-              {[
-                { n: "1", t: "Appuyez sur le bouton Partager", showIcon: true },
-                { n: "2", t: "Faites défiler vers « Sur l'écran d'accueil »", showIcon: false },
-                { n: "3", t: "Appuyez sur « Ajouter »", showIcon: false },
-              ].map(s => (
-                <div key={s.n} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div style={{ width: 20, height: 20, borderRadius: 6, background: "linear-gradient(135deg,#5B7CFA,#7C5BFA)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "white" }}>{s.n}</span>
-                  </div>
-                  <span style={{ fontSize: 12, color: "#6E7A8A" }}>{s.t}</span>
-                  {s.showIcon && (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#6E7A8A" strokeWidth="2" strokeLinecap="round" style={{ flexShrink: 0 }}>
-                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
-                      <polyline points="16 6 12 2 8 6"/>
-                      <line x1="12" y1="2" x2="12" y2="15"/>
-                    </svg>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          // iPhone : l'app existe sur l'App Store → téléchargement direct (plus de PWA).
+          <a
+            href={APP_STORE_URL}
+            style={{
+              display: "block", width: "100%", boxSizing: "border-box", padding: "12px", borderRadius: 12,
+              textAlign: "center", textDecoration: "none",
+              background: "linear-gradient(135deg,#5B7CFA,#7C5BFA)",
+              color: "white", fontSize: 14, fontWeight: 600,
+            }}>
+            Télécharger sur l&apos;App Store
+          </a>
         ) : deferredPrompt ? (
           // Android avec prompt natif disponible
           <button
