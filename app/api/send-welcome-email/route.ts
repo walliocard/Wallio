@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 
 const FROM = "Wallio <hello@walliocard.com>";
+// Lien App Store direct : sur iPhone, ouvert directement dans l'App Store (pas de flash Safari).
+const APP_STORE_URL = "https://apps.apple.com/app/id6840326587";
 
 async function sendEmail(key: string, to: string, subject: string, html: string) {
   return fetch("https://api.resend.com/emails", {
@@ -55,10 +57,13 @@ export async function POST(req: Request) {
       <div style="background:white;border-radius:16px;padding:24px;margin-bottom:16px;">
         <h2 style="color:#1D1D1F;margin:0 0 10px;font-size:19px;">Bonjour ${prenom} !</h2>
         <p style="color:#3C3C43;margin:0 0 20px;line-height:1.65;font-size:15px;">${intro}</p>
-        <a href="${appUrl}/mes-cartes"
-          style="display:block;text-align:center;padding:14px 24px;background:linear-gradient(135deg,#007AFF,#8B5CF6);color:white;border-radius:12px;text-decoration:none;font-weight:600;font-size:15px;">
-          Voir ma carte
+        <a href="${APP_STORE_URL}"
+          style="display:block;text-align:center;padding:14px 24px;background:linear-gradient(135deg,#007AFF,#8B5CF6);color:white;border-radius:12px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:12px;">
+          Télécharger sur l'App Store
         </a>
+        <p style="color:#8E8E93;margin:0;line-height:1.55;font-size:13px;text-align:center;">
+          Sur Android ? <a href="${appUrl}/telecharger" style="color:#007AFF;text-decoration:none;font-weight:600;">Ajoutez Wallio à votre écran d'accueil</a>
+        </p>
       </div>
       ${walletButtons}
       <p style="color:#8E8E93;font-size:12px;text-align:center;margin:0;">L'équipe Wallio</p>
