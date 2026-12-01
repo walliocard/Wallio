@@ -7,6 +7,9 @@ import { adminDb, initAdmin } from "@/lib/admin";
 
 const FROM = "Wallio <hello@walliocard.com>";
 const TELECHARGER_URL = "https://app.walliocard.com/telecharger";
+// Lien App Store direct : sur iPhone, Mail l'ouvre DIRECTEMENT dans l'App Store
+// (universal link), sans passer par Safari. Les Android passent par le lien secondaire.
+const APP_STORE_URL = "https://apps.apple.com/app/id6840326587";
 const SUBJECT = "Wallio est maintenant sur l'App Store";
 const TEST_EMAIL = "karimmejbar2003@gmail.com";
 // Mercredi 2026-12-03, 18h00 heure Maroc (UTC+1) = 17h00 UTC.
@@ -25,13 +28,12 @@ function buildHtml(prenom: string): string {
         Wallio a maintenant sa propre application. Retrouvez toutes vos cartes de fidélité,
         vos tampons et vos récompenses en un seul endroit, toujours à portée de main.
       </p>
-      <a href="${TELECHARGER_URL}"
+      <a href="${APP_STORE_URL}"
         style="display:block;text-align:center;padding:15px 24px;background:linear-gradient(135deg,#007AFF,#8B5CF6);color:white;border-radius:12px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:14px;">
-        Télécharger Wallio
+        Télécharger sur l'App Store
       </a>
       <p style="color:#8E8E93;margin:0;line-height:1.55;font-size:13px;text-align:center;">
-        Sur iPhone, téléchargez l'application sur l'App Store.
-        Sur Android, ajoutez Wallio à votre écran d'accueil.
+        Sur Android ? <a href="${TELECHARGER_URL}" style="color:#007AFF;text-decoration:none;font-weight:600;">Ajoutez Wallio à votre écran d'accueil</a>
       </p>
     </div>
     <p style="color:#AEAEB2;margin:0;text-align:center;font-size:12px;">Wallio — vos cartes de fidélité, en mieux.</p>
