@@ -15,7 +15,7 @@ async function sendEmail(key: string, to: string, subject: string, html: string)
 // mode "inscription" : mentionne le marchand + boutons Apple/Google Wallet
 // mode "mes-cartes"  : générique, juste le lien /mes-cartes
 export async function POST(req: Request) {
-  const { email, prenom, marchandNom, walletId, mode } = await req.json().catch(() => ({})) as {
+  const { email, prenom, marchandNom, mode } = await req.json().catch(() => ({})) as {
     email?: string; prenom?: string; marchandNom?: string; walletId?: string; mode?: string;
   };
   if (!email || !prenom) return NextResponse.json({ ok: false });
@@ -34,21 +34,6 @@ export async function POST(req: Request) {
     ? `Votre carte de fidélité chez <strong>${marchandNom}</strong> est créée et déjà active.`
     : `Toutes vos cartes de fidélité Wallio sont disponibles en un clic.`;
 
-  const walletButtons = isInscription && walletId ? `
-    <div style="background:#F5F5F7;border-radius:14px;padding:18px;margin-bottom:20px;">
-      <p style="color:#3C3C43;margin:0 0 12px;font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Ajouter à votre portefeuille</p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a href="${appUrl}/api/apple-wallet/generate/${walletId}"
-          style="flex:1;min-width:130px;display:block;text-align:center;padding:11px 16px;background:#000;color:white;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600;">
-          Apple Wallet
-        </a>
-        <a href="${appUrl}/api/google-wallet/generate/${walletId}"
-          style="flex:1;min-width:130px;display:block;text-align:center;padding:11px 16px;background:#1a73e8;color:white;border-radius:10px;text-decoration:none;font-size:13px;font-weight:600;">
-          Google Wallet
-        </a>
-      </div>
-    </div>` : "";
-
   const html = `
     <div style="font-family:-apple-system,'Helvetica Neue',sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#F5F5F7;border-radius:24px;">
       <div style="text-align:center;margin-bottom:20px;">
@@ -56,7 +41,11 @@ export async function POST(req: Request) {
       </div>
       <div style="background:white;border-radius:16px;padding:24px;margin-bottom:16px;">
         <h2 style="color:#1D1D1F;margin:0 0 10px;font-size:19px;">Bonjour ${prenom} !</h2>
-        <p style="color:#3C3C43;margin:0 0 20px;line-height:1.65;font-size:15px;">${intro}</p>
+        <p style="color:#3C3C43;margin:0 0 12px;line-height:1.65;font-size:15px;">${intro}</p>
+        <p style="color:#3C3C43;margin:0 0 20px;line-height:1.65;font-size:15px;">
+          Téléchargez l'application Wallio pour retrouver toutes vos cartes de fidélité au même endroit,
+          et suivre vos tampons et vos récompenses à tout moment.
+        </p>
         <a href="${APP_STORE_URL}"
           style="display:block;text-align:center;padding:14px 24px;background:linear-gradient(135deg,#007AFF,#8B5CF6);color:white;border-radius:12px;text-decoration:none;font-weight:600;font-size:15px;margin-bottom:12px;">
           Télécharger sur l'App Store
@@ -65,7 +54,6 @@ export async function POST(req: Request) {
           Sur Android ? <a href="${appUrl}/telecharger" style="color:#007AFF;text-decoration:none;font-weight:600;">Ajoutez Wallio à votre écran d'accueil</a>
         </p>
       </div>
-      ${walletButtons}
       <p style="color:#8E8E93;font-size:12px;text-align:center;margin:0;">L'équipe Wallio</p>
     </div>`;
 
