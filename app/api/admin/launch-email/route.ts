@@ -81,13 +81,14 @@ export async function POST(req: Request) {
   if (mode === "cancel") {
     const list = Array.isArray(ids) ? ids : [];
     let ok = 0, fail = 0;
+    let firstError: unknown = null;
     for (const id of list) {
       const r = await fetch(`https://api.resend.com/emails/${id}/cancel`, {
         method: "POST", headers: { Authorization: `Bearer ${RESEND_KEY}` },
       });
-      if (r.ok) ok++; else fail++;
+      if (r.ok) ok++; else { fail++; if (!firstError) firstError = { status: r.status, body: await r.text() }; }
     }
-    return NextResponse.json({ mode, total: list.length, cancelled: ok, failed: fail });
+    return NextResponse.json({ mode, total: list.length, cancelled: ok, failed: fail, firstError });
   }
 
   const recipients = await getRecipients();
