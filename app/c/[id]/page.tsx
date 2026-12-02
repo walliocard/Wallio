@@ -7,6 +7,7 @@ import { collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { JOUR_LABELS } from "@/lib/horaires";
 import DiscoverMap, { type DiscoverMerchant } from "@/components/DiscoverMap";
+import InstallBanner from "@/components/InstallBanner";
 
 const PHONE_KEY = "wallio_client_phone";
 const FG = "#1D1D1F", FG2 = "#6E6E73", FG3 = "#8E8E93", SEP = "#E5E5EA", BG = "#F7F7FA";
@@ -247,6 +248,9 @@ export default function MarchandPage() {
         </div>
 
         <div style={{ padding: "18px 16px 0", display: "flex", flexDirection: "column", gap: 12 }}>
+          {/* Invite à installer l'app (non-utilisateurs sur Safari ; se masque dans l'app native) */}
+          <InstallBanner />
+
           {/* Actions */}
           {actions.length > 0 && (
             <div style={{ display: "grid", gap: 8, gridTemplateColumns: `repeat(${actions.length},1fr)` }}>
