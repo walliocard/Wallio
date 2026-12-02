@@ -1,5 +1,13 @@
 apply plugin: 'com.android.application'
 
+// Secrets de signature chargés depuis android/keystore.properties (gitignoré).
+// Ne jamais remettre le mot de passe en dur ici.
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
 android {
     namespace "com.wallio.merchant"
     compileSdk rootProject.ext.compileSdkVersion
@@ -18,10 +26,10 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file("/Users/karim/Desktop/wallio/_secrets/android/wallio-release.keystore")
-            storePassword "WallioKey2024!"
-            keyAlias "wallio"
-            keyPassword "WallioKey2024!"
+            storeFile file(keystoreProps['storeFile'] ?: "/Users/karim/Desktop/wallio/_secrets/android/wallio-release.keystore")
+            storePassword keystoreProps['storePassword']
+            keyAlias keystoreProps['keyAlias'] ?: "wallio"
+            keyPassword keystoreProps['keyPassword']
         }
     }
     buildTypes {

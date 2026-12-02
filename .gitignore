@@ -25,6 +25,15 @@
 .DS_Store
 *.pem
 
+# secrets — ne jamais committer
+*.p8
+*.jks
+*.keystore
+keystore.properties
+**/keystore.properties
+*-adminsdk-*.json
+serviceAccount*.json
+
 # debug
 npm-debug.log*
 yarn-debug.log*
