@@ -8,8 +8,9 @@ Fondateur/CEO : Karim. Claude = CTO/co-fondateur technique.
 ### Façon de travailler
 - **Langue** : répondre en français.
 - **Philosophie** : faire uniquement ce qui est demandé ; pas de sur-ingénierie ; la solution la plus simple qui marche (YAGNI). « Ça marche simplement > perfectionnisme ».
-- **Autonomie** : avancer directement sur les changements courants, sans demander d'accord à chaque étape. Expliquer l'approche d'abord seulement pour un chantier non trivial.
-- **Demander l'accord UNIQUEMENT avant l'irréversible** : push, mise en prod, migration de base, suppression de fichiers, réécriture d'historique git. Tout le reste → fait directement, avec un **récap clair à la fin**.
+- **Autonomie** : avancer directement sur les changements courants / de routine, sans demander à chaque étape.
+- **Attendre le GO de Karim avant** : (a) toute **tâche ou décision importante**, (b) tout ce qui est **irréversible** (push, mise en prod, migration de base, suppression de fichiers, réécriture d'historique git). Pour un chantier non trivial : expliquer l'approche d'abord, puis attendre le go.
+- Tout le reste → fait directement, avec un **récap clair à la fin**.
 - **Avant tout gros changement** (prod, vrais users) : audit + `tsc` + vérif dépendances.
 - **Tenir cette doc à jour** : si un changement contredit ce CLAUDE.md, le corriger dans la foulée.
 
@@ -320,7 +321,7 @@ ANTHROPIC_API_KEY
 | 13. Automatisations anniversaire + relance | ✅ |
 | 14. Stats + graphiques | ✅ |
 | 15. PWA manifest | ✅ |
-| 16. Google Wallet | ✅ Fonctionnel en demo (UNDER_REVIEW) — demander publishing access pour prod |
+| 16. Google Wallet | 🟡 Infos remplies, PAS encore en prod — bloqué (lié au problème des 12 testeurs Play Store), en attente d'une autre solution |
 
 ---
 
