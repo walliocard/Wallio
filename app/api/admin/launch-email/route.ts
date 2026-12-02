@@ -12,8 +12,8 @@ const TELECHARGER_URL = "https://app.walliocard.com/telecharger";
 const APP_STORE_URL = "https://apps.apple.com/app/id6840326587";
 const SUBJECT = "Wallio est maintenant sur l'App Store";
 const TEST_EMAIL = "karimmejbar2003@gmail.com";
-// Mercredi 2026-12-03, 18h00 heure Maroc (UTC+1) = 17h00 UTC.
-const SCHEDULED_AT = "2026-12-03T17:00:00.000Z";
+// Mercredi 2026-12-02, midi heure Maroc = 12h00 UTC (Maroc actuellement UTC+0).
+const SCHEDULED_AT = "2026-12-02T12:00:00.000Z";
 
 function buildHtml(prenom: string): string {
   const hi = prenom ? `Bonjour ${prenom} !` : "Bonjour !";
