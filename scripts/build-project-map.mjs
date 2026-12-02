@@ -75,6 +75,28 @@ function groupOf(id) {
 const degree = new Map(files.map(f => [f, 0]));
 for (const e of edges) { degree.set(e.from, (degree.get(e.from) || 0) + 1); degree.set(e.to, (degree.get(e.to) || 0) + 1); }
 
+// Enrichissement sémantique (auto-dérivé) : rôle (commentaire d'en-tête) + collections Firestore touchées.
+const roleOf = new Map(), collsOf = new Map();
+const COLL_RE = /collection\(\s*(?:db|adminDb\(\))\s*,\s*["']([^"']+)["']|\.collection\(\s*["']([^"']+)["']/g;
+for (const id of files) {
+  let src = ""; try { src = readFileSync(join(ROOT, id), "utf8"); } catch { continue; }
+  let role = "";
+  for (const raw of src.split("\n").slice(0, 20)) {
+    const t = raw.trim();
+    if (!t) continue;
+    if (/^["']use (client|server)["'];?$/.test(t)) continue;
+    const m = t.match(/^\/\/\s?(.+)/);
+    if (m) { role = m[1].trim(); break; }
+    const b = t.match(/^\/\*+\s?(.+)/);
+    if (b) { role = b[1].replace(/\*+\/?$/, "").trim(); break; }
+    break; // première ligne de code réel → pas de rôle documenté
+  }
+  if (role) roleOf.set(id, role.slice(0, 160));
+  const cs = new Set(); let cm; COLL_RE.lastIndex = 0;
+  while ((cm = COLL_RE.exec(src))) cs.add(cm[1] || cm[2]);
+  if (cs.size) collsOf.set(id, [...cs].sort());
+}
+
 function labelOf(id) {
   if (id.endsWith("/page.tsx")) {
     let p = "/" + relative(join(ROOT, "app"), join(ROOT, id)).replace(/[\\/]page\.tsx$/, "").split(sep).filter(s => !(s.startsWith("(") && s.endsWith(")"))).join("/");
@@ -108,6 +130,7 @@ const LABELS = { page: "Pages", api: "Routes API", component: "Composants", lib:
 const nodes = files.map(id => ({
   id, label: labelOf(id), group: groupOf(id),
   value: (degree.get(id) || 0) + 1, title: id,
+  role: roleOf.get(id) || "", colls: collsOf.get(id) || [],
 }));
 const legend = Object.entries(COLORS).map(([g, c]) =>
   `<span class="item"><span class="dot" style="background:${c}"></span>${LABELS[g]}</span>`).join("");
@@ -140,8 +163,20 @@ ${visTag}
   .help{margin-top:12px;font-size:11px;color:#8a8aa0;line-height:1.5;border-top:1px solid rgba(255,255,255,.08);padding-top:10px}
   .help b{color:#c8c8d8}
   .hint{position:fixed;bottom:12px;left:14px;font-size:11px;color:#6a6a80}
+  #details{position:fixed;top:14px;right:14px;width:320px;max-height:88vh;overflow:auto;background:rgba(20,20,30,.9);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:16px;display:none}
+  #details .close{float:right;cursor:pointer;color:#8a8aa0;font-size:16px;line-height:1}
+  #details h2{font-size:14px;margin:0 6px 2px 0;word-break:break-word}
+  #details .path{font-size:11px;color:#8a8aa0;margin-bottom:10px;word-break:break-all}
+  #details .role{font-size:12.5px;color:#d8d8e4;background:rgba(255,255,255,.05);border-radius:10px;padding:9px 11px;line-height:1.45;margin-bottom:12px}
+  #details .sec{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#7a7a90;margin:12px 0 6px}
+  #details .tag{display:inline-block;font-size:11px;background:rgba(155,143,232,.18);color:#c5baf5;border-radius:6px;padding:2px 7px;margin:0 4px 4px 0}
+  #details ul{list-style:none;margin:0;padding:0}
+  #details li{font-size:12px;color:#c8c8d8;padding:3px 0;cursor:pointer;word-break:break-all}
+  #details li:hover{color:#fff}
+  #details .empty{font-size:12px;color:#6a6a80}
 </style></head><body>
 <div id="net"></div>
+<div id="details"></div>
 <div class="panel">
   <h1>Wallio — carte du code</h1>
   <p>${nodes.length} fichiers · ${edges.length} liens (imports). Chaque <b>point</b> = un fichier ; chaque <b>trait</b> = un import. Un gros point est très connecté (central).</p>
@@ -194,6 +229,33 @@ ${visTag}
   searchEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { const first = resultsEl.querySelector('li'); if (first) first.click(); }
   });
+
+  // --- Panneau de détails au clic (rôle, collections, voisins) ---
+  const uses = {}, usedBy = {};
+  for (const e of edges.get()) { (uses[e.from] = uses[e.from] || []).push(e.to); (usedBy[e.to] = usedBy[e.to] || []).push(e.from); }
+  const detailsEl = document.getElementById('details');
+  function esc(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+  function liList(ids){
+    if (!ids || !ids.length) return '<div class="empty">—</div>';
+    return '<ul>' + ids.map(id => { const n = nodes.get(id); return '<li data-id="'+esc(id)+'">'+esc(n ? n.label : id)+'</li>'; }).join('') + '</ul>';
+  }
+  function showDetails(id){
+    const n = nodes.get(id); if (!n) return;
+    const colls = (n.colls && n.colls.length) ? n.colls.map(c => '<span class="tag">'+esc(c)+'</span>').join('') : '<div class="empty">aucune détectée</div>';
+    detailsEl.innerHTML =
+      '<span class="close">✕</span>' +
+      '<h2>'+esc(n.label)+'</h2>' +
+      '<div class="path">'+esc(n.id)+'</div>' +
+      (n.role ? '<div class="role">'+esc(n.role)+'</div>' : '') +
+      '<div class="sec">Collections Firestore</div>'+colls +
+      '<div class="sec">Utilise ('+((uses[id]||[]).length)+')</div>'+liList(uses[id]) +
+      '<div class="sec">Utilisé par ('+((usedBy[id]||[]).length)+')</div>'+liList(usedBy[id]);
+    detailsEl.style.display = 'block';
+    detailsEl.querySelector('.close').onclick = () => { detailsEl.style.display='none'; net.unselectAll(); };
+    detailsEl.querySelectorAll('li[data-id]').forEach(li => li.onclick = () => { focusNode(li.dataset.id); showDetails(li.dataset.id); });
+  }
+  net.on('selectNode', p => { if (p.nodes.length) showDetails(p.nodes[0]); });
+  net.on('deselectNode', () => { detailsEl.style.display = 'none'; });
 </script></body></html>`;
 writeFileSync(join(ROOT, "PROJECT_MAP.html"), html);
 
