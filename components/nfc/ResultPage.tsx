@@ -467,7 +467,12 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
               {hasWallet ? (
                 <div className="rp-wal"><div className="rp-mini"><i /><u>{qr && <img src={qr} alt="" />}</u></div>Carte à jour dans {walletName}</div>
               ) : showWalletBtn ? (
-                <a className="rp-btn rp-primary" style={{ height: 48 }} href={walletHref}>Ajouter à {walletName}</a>
+                <a className="rp-btn rp-primary" style={{ height: 48 }} href={walletHref}
+                  onClick={(e) => {
+                    // WKWebView ne sait pas présenter un .pkpass → dans l'app, on ouvre
+                    // l'URL (absolue) dans le navigateur système qui affiche "Ajouter au Wallet".
+                    if (isNativeApp) { e.preventDefault(); window.open(`${window.location.origin}${walletHref}`, "_blank"); }
+                  }}>Ajouter à {walletName}</a>
               ) : null}
               {!isNativeApp && (
                 <button type="button" className="rp-inst" onClick={onInstall}>

@@ -989,6 +989,13 @@ function LienParrainage({ marchand }: { marchand: Marchand }) {
 function CarteCreee({ client, marchand, recuperation = false, parraine = false }: { client: Client; marchand: Marchand; recuperation?: boolean; parraine?: boolean }) {
   const [isAndroid, setIsAndroid] = useState(false);
   useEffect(() => { setIsAndroid(/android/i.test(navigator.userAgent)); }, []);
+  // Dans l'app native (WKWebView), un lien .pkpass ne se présente pas → ouverture système.
+  const openWallet = (e: React.MouseEvent, href: string) => {
+    if (typeof navigator !== "undefined" && /WallioClient/.test(navigator.userAgent)) {
+      e.preventDefault();
+      window.open(`${window.location.origin}${href}`, "_blank");
+    }
+  };
   const ld = getWalletLang((marchand as unknown as Record<string, unknown>).langue as string | undefined);
 
   const mn = marchand as Record<string, unknown>;
@@ -1181,6 +1188,7 @@ function CarteCreee({ client, marchand, recuperation = false, parraine = false }
           {!isAndroid && (
             process.env.NEXT_PUBLIC_APPLE_WALLET_ENABLED === "true" ? (
               <a href={`/api/apple-wallet/generate/${client.wallet_id}`}
+                onClick={(e) => openWallet(e, `/api/apple-wallet/generate/${client.wallet_id}`)}
                 className="w-full rounded-2xl py-4 px-6 flex items-center justify-center gap-3 active:opacity-75 transition-opacity"
                 style={{ background: "#000", border: "1px solid rgba(255,255,255,0.15)" }}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -1201,6 +1209,7 @@ function CarteCreee({ client, marchand, recuperation = false, parraine = false }
 
           {isAndroid && process.env.NEXT_PUBLIC_GOOGLE_WALLET_ENABLED === "true" && (
             <a href={`/api/google-wallet/generate/${client.wallet_id}`}
+              onClick={(e) => openWallet(e, `/api/google-wallet/generate/${client.wallet_id}`)}
               className="w-full rounded-2xl py-4 px-6 flex items-center justify-center gap-3 active:opacity-75 transition-opacity"
               style={{ background: "#1a73e8" }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
