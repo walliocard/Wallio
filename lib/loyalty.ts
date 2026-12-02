@@ -37,6 +37,7 @@ export type Client = {
   date_naissance: string;
   wallet_id: string;
   marchand_id: string;
+  email?: string;
   tampons: number;
   date_inscription?: Timestamp;
   derniere_visite?: Timestamp;

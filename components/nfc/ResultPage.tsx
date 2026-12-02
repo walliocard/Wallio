@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Client, Marchand, TamponResult } from "@/lib/loyalty";
+import { setClientEmail } from "@/lib/loyalty";
 import type { StampMerchant, StampResult } from "@/components/StampPage";
 import { APP_STORE_URL } from "@/lib/app-links";
 
@@ -180,6 +181,25 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
   // Si on a déjà le résultat au montage (cache / retour arrière) → pas de vol de tuile
   const loadingFlow = useRef(result == null);
   const [phase, setPhase] = useState<"loading" | "anim">(result ? "anim" : "loading");
+
+  // Capture email pour les clients historiques qui n'en ont pas encore renseigné.
+  const [emailInput, setEmailInput] = useState("");
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailDone, setEmailDone] = useState(false);
+  async function submitEmail(telephone: string, prenom: string) {
+    const em = emailInput.trim();
+    if (!em.includes("@") || emailSending) return;
+    setEmailSending(true);
+    try {
+      await setClientEmail(telephone, em);
+      fetch("/api/send-welcome-email", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: em, prenom, mode: "mes-cartes" }),
+      }).catch(() => {});
+      setEmailDone(true);
+    } catch { /* silencieux */ }
+    setEmailSending(false);
+  }
 
   // --dy : distance entre la tuile (place finale) et le centre de l'écran
   useLayoutEffect(() => {
@@ -480,6 +500,26 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
                   <div><b>Wallio</b><small>Toutes vos cartes au même endroit</small></div>
                   <span className="rp-get">Obtenir</span>
                 </button>
+              )}
+              {/* Capture email — clients sans email seulement */}
+              {client && !client.email && (
+                emailDone ? (
+                  <div style={{ textAlign: "center", fontSize: 13, color: "#2E9E5B", fontWeight: 600, padding: "4px 0" }}>Email enregistré !</div>
+                ) : (
+                  <div style={{ background: "rgba(255,255,255,0.75)", borderRadius: 16, padding: "12px 14px" }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: "#1C2333", margin: "0 0 8px" }}>Recevez votre carte et vos offres par email</p>
+                    <div style={{ display: "flex", gap: 8 }}>
+                      <input type="email" inputMode="email" placeholder="votre@email.com" value={emailInput}
+                        onChange={e => setEmailInput(e.target.value)}
+                        style={{ flex: 1, minWidth: 0, padding: "10px 12px", borderRadius: 10, border: "1px solid rgba(142,155,181,0.3)", fontSize: 14, outline: "none", color: "#1C2333", background: "#fff" }} />
+                      <button type="button" disabled={!emailInput.includes("@") || emailSending}
+                        onClick={() => submitEmail(client.telephone, client.prenom || "")}
+                        style={{ padding: "10px 16px", borderRadius: 10, border: "none", fontSize: 13, fontWeight: 600, color: "#fff", cursor: "pointer", background: "linear-gradient(135deg,#5B7CFA,#7C5BFA)", opacity: !emailInput.includes("@") || emailSending ? 0.5 : 1 }}>
+                        {emailSending ? "…" : "OK"}
+                      </button>
+                    </div>
+                  </div>
+                )
               )}
               <a className="rp-btn rp-ghost" href="/mes-cartes">Voir toutes mes cartes</a>
             </div>
