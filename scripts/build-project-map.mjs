@@ -76,8 +76,9 @@ const degree = new Map(files.map(f => [f, 0]));
 for (const e of edges) { degree.set(e.from, (degree.get(e.from) || 0) + 1); degree.set(e.to, (degree.get(e.to) || 0) + 1); }
 
 // Enrichissement sémantique (auto-dérivé) : rôle (commentaire d'en-tête) + collections Firestore touchées.
-const roleOf = new Map(), collsOf = new Map();
+const roleOf = new Map(), collsOf = new Map(), exportsOf = new Map(), methodsOf = new Map();
 const COLL_RE = /collection\(\s*(?:db|adminDb\(\))\s*,\s*["']([^"']+)["']|\.collection\(\s*["']([^"']+)["']/g;
+const EX_RE = /export\s+(?:default\s+)?(?:async\s+)?(?:function|const|class)\s+([A-Za-z0-9_]+)/g;
 for (const id of files) {
   let src = ""; try { src = readFileSync(join(ROOT, id), "utf8"); } catch { continue; }
   let role = "";
@@ -95,6 +96,13 @@ for (const id of files) {
   const cs = new Set(); let cm; COLL_RE.lastIndex = 0;
   while ((cm = COLL_RE.exec(src))) cs.add(cm[1] || cm[2]);
   if (cs.size) collsOf.set(id, [...cs].sort());
+  const exs = new Set(); let em; EX_RE.lastIndex = 0;
+  while ((em = EX_RE.exec(src))) exs.add(em[1]);
+  if (exs.size) exportsOf.set(id, [...exs]);
+  if (id.startsWith("app/api/")) {
+    const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"].filter(mm => new RegExp("export\\s+(async\\s+)?function\\s+" + mm + "\\b").test(src));
+    if (methods.length) methodsOf.set(id, methods);
+  }
 }
 
 function labelOf(id) {
@@ -104,6 +112,22 @@ function labelOf(id) {
   }
   if (id.startsWith("app/api/")) return "/" + relative(join(ROOT, "app"), join(ROOT, id)).replace(/[\\/]route\.tsx?$/, "").split(sep).join("/");
   return basename(id);
+}
+
+// Description auto-générée (ce que c'est / à quoi ça sert), depuis les faits du code.
+// Un commentaire d'en-tête (role) prime sur cette description quand il existe.
+function describe(id) {
+  const g = groupOf(id), colls = collsOf.get(id) || [], ex = exportsOf.get(id) || [];
+  const data = colls.length ? ` Données : ${colls.join(", ")}.` : "";
+  if (g === "api") {
+    const meth = (methodsOf.get(id) || []).join(", ") || "?";
+    return `Route API [${meth}] \`${labelOf(id)}\` — point d'entrée serveur appelé par le front.${data}`;
+  }
+  if (g === "page") return `Page \`${labelOf(id)}\` — écran affiché à cette URL.${data}`;
+  if (g === "component") return `Composant d'interface réutilisable${ex.length ? ` (${ex.slice(0, 3).join(", ")})` : ""}.${data}`;
+  if (g === "hook") return `Hook React (logique réutilisable)${ex.length ? ` : ${ex[0]}` : ""}.`;
+  if (g === "lib") return `Module utilitaire / logique métier${ex.length ? ` — exporte : ${ex.slice(0, 8).join(", ")}${ex.length > 8 ? "…" : ""}` : ""}.${data}`;
+  return `Fichier ${basename(id)}.${data}`;
 }
 
 // ====== PROJECT_MAP.md (texte) ======
@@ -130,7 +154,7 @@ const LABELS = { page: "Pages", api: "Routes API", component: "Composants", lib:
 const nodes = files.map(id => ({
   id, label: labelOf(id), group: groupOf(id),
   value: (degree.get(id) || 0) + 1, title: id,
-  role: roleOf.get(id) || "", colls: collsOf.get(id) || [],
+  role: roleOf.get(id) || "", desc: describe(id), colls: collsOf.get(id) || [],
 }));
 const legend = Object.entries(COLORS).map(([g, c]) =>
   `<span class="item"><span class="dot" style="background:${c}"></span>${LABELS[g]}</span>`).join("");
@@ -246,7 +270,7 @@ ${visTag}
       '<span class="close">✕</span>' +
       '<h2>'+esc(n.label)+'</h2>' +
       '<div class="path">'+esc(n.id)+'</div>' +
-      (n.role ? '<div class="role">'+esc(n.role)+'</div>' : '') +
+      '<div class="role">'+esc(n.role || n.desc)+'</div>' +
       '<div class="sec">Collections Firestore</div>'+colls +
       '<div class="sec">Utilise ('+((uses[id]||[]).length)+')</div>'+liList(uses[id]) +
       '<div class="sec">Utilisé par ('+((usedBy[id]||[]).length)+')</div>'+liList(usedBy[id]);
