@@ -4,7 +4,14 @@
 
 SaaS B2B de cartes de fidélité digitales (Apple/Google Wallet) pour prestataires de services.
 Fondateur/CEO : Karim. Claude = CTO/co-fondateur technique.
-**Règle de collaboration** : expliquer avant de coder, avancer brique par brique, ça marche simplement > perfectionnisme.
+
+### Façon de travailler
+- **Langue** : répondre en français.
+- **Philosophie** : faire uniquement ce qui est demandé ; pas de sur-ingénierie ; la solution la plus simple qui marche (YAGNI). « Ça marche simplement > perfectionnisme ».
+- **Autonomie** : avancer directement sur les changements courants, sans demander d'accord à chaque étape. Expliquer l'approche d'abord seulement pour un chantier non trivial.
+- **Demander l'accord UNIQUEMENT avant l'irréversible** : push, mise en prod, migration de base, suppression de fichiers, réécriture d'historique git. Tout le reste → fait directement, avec un **récap clair à la fin**.
+- **Avant tout gros changement** (prod, vrais users) : audit + `tsc` + vérif dépendances.
+- **Tenir cette doc à jour** : si un changement contredit ce CLAUDE.md, le corriger dans la foulée.
 
 ---
 
