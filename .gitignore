@@ -34,6 +34,9 @@ keystore.properties
 *-adminsdk-*.json
 serviceAccount*.json
 
+# carte du projet (régénérée par scripts/build-project-map.mjs)
+PROJECT_MAP.md
+
 # debug
 npm-debug.log*
 yarn-debug.log*
