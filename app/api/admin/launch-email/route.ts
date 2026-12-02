@@ -75,7 +75,21 @@ export async function POST(req: Request) {
   const RESEND_KEY = process.env.RESEND_API_KEY;
   if (!RESEND_KEY) return NextResponse.json({ ok: false, error: "no_resend_key" });
 
-  const { mode } = (await req.json().catch(() => ({}))) as { mode?: string };
+  const { mode, ids } = (await req.json().catch(() => ({}))) as { mode?: string; ids?: string[] };
+
+  // Annulation d'emails programmés (par IDs) — pour reprogrammer la campagne.
+  if (mode === "cancel") {
+    const list = Array.isArray(ids) ? ids : [];
+    let ok = 0, fail = 0;
+    for (const id of list) {
+      const r = await fetch(`https://api.resend.com/emails/${id}/cancel`, {
+        method: "POST", headers: { Authorization: `Bearer ${RESEND_KEY}` },
+      });
+      if (r.ok) ok++; else fail++;
+    }
+    return NextResponse.json({ mode, total: list.length, cancelled: ok, failed: fail });
+  }
+
   const recipients = await getRecipients();
 
   if (mode === "count") {
