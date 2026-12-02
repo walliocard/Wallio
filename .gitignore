@@ -36,6 +36,7 @@ serviceAccount*.json
 
 # carte du projet (régénérée par scripts/build-project-map.mjs)
 PROJECT_MAP.md
+PROJECT_MAP.html
 
 # debug
 npm-debug.log*
