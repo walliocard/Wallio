@@ -111,10 +111,18 @@ const nodes = files.map(id => ({
 }));
 const legend = Object.entries(COLORS).map(([g, c]) =>
   `<span class="item"><span class="dot" style="background:${c}"></span>${LABELS[g]}</span>`).join("");
+// Librairie de graphe embarquée (hors-ligne, pas de CDN). Fallback CDN si absente.
+let visTag;
+try {
+  const visSrc = readFileSync(join(ROOT, "scripts/vendor/vis-network.min.js"), "utf8").replace(/<\/script>/g, "<\\/script>");
+  visTag = `<script>${visSrc}</script>`;
+} catch {
+  visTag = `<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>`;
+}
 const html = `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Wallio — carte du projet</title>
-<script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+${visTag}
 <style>
   html,body{margin:0;height:100%;background:#0d0d14;color:#e8e8f0;font-family:-apple-system,'SF Pro Display',sans-serif}
   #net{width:100vw;height:100vh}
@@ -150,8 +158,8 @@ const html = `<!DOCTYPE html>
 </div>
 <div class="hint">Astuce : tape dans la recherche puis clique un résultat pour zoomer dessus.</div>
 <script>
+  const C = ${JSON.stringify(COLORS)};
   const groups = {};
-  ${JSON.stringify(COLORS)}; const C = ${JSON.stringify(COLORS)};
   for (const g in C) groups[g] = { color: { background: C[g], border: C[g] }, font: { color: '#e8e8f0' } };
   const nodes = new vis.DataSet(${JSON.stringify(nodes)});
   const edges = new vis.DataSet(${JSON.stringify(edges.map(e => ({ from: e.from, to: e.to })))});
