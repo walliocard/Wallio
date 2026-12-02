@@ -5,6 +5,7 @@
 	<key>com.apple.developer.associated-domains</key>
 	<array>
 		<string>webcredentials:app.walliocard.com</string>
+		<string>applinks:app.walliocard.com</string>
 	</array>
 </dict>
 </plist>

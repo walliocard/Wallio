@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.wallio.client",
+      "sha256_cert_fingerprints": [
+        "26:6B:20:FB:FB:4F:4C:58:C8:9E:04:F6:69:23:61:E9:0E:D3:BB:CE:1F:3C:8A:19:95:3D:27:0B:05:8E:C4:76"
+      ]
+    }
+  }
+]

@@ -1,4 +1,15 @@
 {
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["V922LM2G7C.com.wallio.client"],
+        "components": [
+          { "/": "/nfc/*", "comment": "Scan comptoir (inscription + tampon) -> app client" },
+          { "/": "/cartes/*", "comment": "QR inscription seule -> app client" }
+        ]
+      }
+    ]
+  },
   "webcredentials": {
     "apps": ["V922LM2G7C.com.wallio.merchant", "V922LM2G7C.com.wallio.client"]
   }
