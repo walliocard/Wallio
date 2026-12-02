@@ -260,8 +260,22 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
     };
   }, []);
 
+  // ── Retour haptique natif au moment du tampon (app native uniquement ; iOS n'a
+  // pas navigator.vibrate → on passe par le plugin Capacitor Haptics via le pont global).
+  useEffect(() => {
+    const r = result?.result;
+    if (!r) return;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const H = (window as any).Capacitor?.Plugins?.Haptics;
+    if (!H) return;
+    if (r.type === "recompense") H.notification?.({ type: "SUCCESS" });
+    else if (r.type === "ok") H.impact?.({ style: "MEDIUM" });
+  }, [result]);
+
   const rootStyle = { ["--brand" as string]: brand, ["--banner" as string]: banner ? `url(${banner})` : "none" } as React.CSSProperties;
   const rootClass = `rp ${phase === "loading" ? "rp-loading" : "rp-anim"}`;
+  // Dans l'app native (ouverte via Universal Link) : pas d'invite à télécharger l'app.
+  const isNativeApp = typeof navigator !== "undefined" && /WallioClient/.test(navigator.userAgent);
 
   // ── Contenu résultat (calculé seulement quand on a la réponse)
   let tileNode: React.ReactNode = null;
@@ -405,6 +419,18 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
     <div ref={rootRef} className={rootClass} style={rootStyle}>
       <style>{CSS}</style>
 
+      {res && (
+        <a href="/mes-cartes" aria-label="Fermer" style={{
+          position: "fixed", top: "max(14px, env(safe-area-inset-top))", right: 16, zIndex: 30,
+          width: 34, height: 34, borderRadius: "50%", background: "rgba(255,255,255,0.85)",
+          backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          textDecoration: "none", boxShadow: "0 2px 10px rgba(0,0,0,0.12)",
+        }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1C2333" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </a>
+      )}
+
       <header className="rp-hero">
         <div className="rp-hero-bg">
           <div className="rp-hero-img" style={banner ? undefined : { background: brand }} />
@@ -443,11 +469,13 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
               ) : showWalletBtn ? (
                 <a className="rp-btn rp-primary" style={{ height: 48 }} href={walletHref}>Ajouter à {walletName}</a>
               ) : null}
-              <button type="button" className="rp-inst" onClick={onInstall}>
-                <img src="/wallio-instagram-profil.png" alt="" />
-                <div><b>Wallio</b><small>Toutes vos cartes au même endroit</small></div>
-                <span className="rp-get">Obtenir</span>
-              </button>
+              {!isNativeApp && (
+                <button type="button" className="rp-inst" onClick={onInstall}>
+                  <img src="/wallio-instagram-profil.png" alt="" />
+                  <div><b>Wallio</b><small>Toutes vos cartes au même endroit</small></div>
+                  <span className="rp-get">Obtenir</span>
+                </button>
+              )}
               <a className="rp-btn rp-ghost" href="/mes-cartes">Voir toutes mes cartes</a>
             </div>
           )}

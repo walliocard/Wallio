@@ -3,6 +3,7 @@ import { Geist } from "next/font/google";
 import { AuthProvider } from "@/lib/auth-context";
 import { LangProvider } from "@/lib/lang-context";
 import NativeErrorReporter from "@/components/NativeErrorReporter";
+import DeepLinkHandler from "@/components/DeepLinkHandler";
 import "./globals.css";
 
 const geist = Geist({
@@ -80,6 +81,7 @@ export default function RootLayout({
           <AuthProvider>{children}</AuthProvider>
         </LangProvider>
         <NativeErrorReporter />
+        <DeepLinkHandler />
       </body>
     </html>
   );
