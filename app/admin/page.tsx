@@ -693,7 +693,7 @@ export default function AdminPage() {
         <p>ICE : 003655578000095</p>
         <p>IF : 42798171</p>
         <p>Quartier Founty, Secteur R, N°266<br>Agadir, Maroc</p>
-        <p>walliocard@gmail.com</p>
+        <p>wallio.card@gmail.com</p>
       </div>
       <div class="partie">
         <h3>Le Marchand (Client)</h3>
@@ -747,7 +747,7 @@ export default function AdminPage() {
 
     <div class="article">
       <h2>Article 7 — Résiliation</h2>
-      <p><strong>Par le Marchand :</strong> préavis de 30 jours par email à walliocard@gmail.com. Aucun remboursement pour la période en cours.</p>
+      <p><strong>Par le Marchand :</strong> préavis de 30 jours par email à wallio.card@gmail.com. Aucun remboursement pour la période en cours.</p>
       <p><strong>Par Wallio :</strong> résiliation immédiate sans préavis ni indemnité en cas de non-paiement, violation des CGU, usage frauduleux ou atteinte aux intérêts de Wallio.</p>
     </div>
 
@@ -776,7 +776,7 @@ export default function AdminPage() {
 
     <div class="footer">
       Wallio · Mohamed Karim Mejbar · Auto-entrepreneur · ICE 003655578000095 · IF 42798171<br>
-      Quartier Founty, Secteur R, N°266, Agadir, Maroc · walliocard@gmail.com · app.walliocard.com
+      Quartier Founty, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com
     </div>
 
   </div>
@@ -893,7 +893,7 @@ export default function AdminPage() {
     <div class="header">
       <div>
         <div class="brand-name">Wallio</div>
-        <div class="brand-sub">Mohamed Karim Mejbar · Auto-entrepreneur<br>ICE : 003655578000095 · IF : 42798171<br>Quartier Founty, Secteur R, N°266 · Agadir, Maroc<br>walliocard@gmail.com · app.walliocard.com</div>
+        <div class="brand-sub">Mohamed Karim Mejbar · Auto-entrepreneur<br>ICE : 003655578000095 · IF : 42798171<br>Quartier Founty, Secteur R, N°266 · Agadir, Maroc<br>wallio.card@gmail.com · app.walliocard.com</div>
       </div>
       <div class="facture-label">
         <h1>FACTURE</h1>
@@ -976,7 +976,7 @@ export default function AdminPage() {
 
     <div class="footer">
       <p>Wallio · Mohamed Karim Mejbar · Auto-entrepreneur · ICE 003655578000095 · IF 42798171</p>
-      <p style="margin-top:4px">Quartier Founty, Secteur R, N°266, Agadir, Maroc · walliocard@gmail.com · app.walliocard.com</p>
+      <p style="margin-top:4px">Quartier Founty, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com</p>
       <p style="margin-top:8px;font-style:italic">En application de la franchise en base de TVA, la TVA n'est pas applicable.</p>
     </div>
 

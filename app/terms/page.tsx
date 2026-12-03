@@ -66,7 +66,7 @@ export default function TermsPage() {
           <li>Demande d&apos;une autorité judiciaire ou administrative</li>
         </ul>
         <p style={{ marginTop: 8 }}>En cas de suspension ou résiliation pour l&apos;un de ces motifs, aucun remboursement ne sera dû par Wallio.</p>
-        <p style={{ marginTop: 8 }}><strong>Par le Marchand :</strong> Le Marchand peut résilier son compte à tout moment avec un préavis de 30 jours notifié par email à walliocard@gmail.com. La résiliation prend effet à l&apos;issue de la période d&apos;abonnement en cours.</p>
+        <p style={{ marginTop: 8 }}><strong>Par le Marchand :</strong> Le Marchand peut résilier son compte à tout moment avec un préavis de 30 jours notifié par email à wallio.card@gmail.com. La résiliation prend effet à l&apos;issue de la période d&apos;abonnement en cours.</p>
       </Section>
 
       <Section title="7. Responsabilité et garanties">
@@ -106,7 +106,7 @@ export default function TermsPage() {
       </Section>
 
       <Section title="13. Contact">
-        <p>Pour toute question relative aux présentes CGU : <strong>walliocard@gmail.com</strong></p>
+        <p>Pour toute question relative aux présentes CGU : <strong>wallio.card@gmail.com</strong></p>
         <p>Mohamed Karim Mejbar — Wallio — Quartier Founty, Secteur R, N°266, Agadir, Maroc</p>
       </Section>
 

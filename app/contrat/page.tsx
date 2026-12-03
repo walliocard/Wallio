@@ -81,7 +81,7 @@ export default function ContratPage() {
       </Section>
 
       <Section title="Article 7 — Résiliation">
-        <p><strong>Résiliation par le Marchand :</strong> Le Marchand peut résilier le contrat à tout moment avec un préavis de 30 jours, notifié par email à <strong>walliocard@gmail.com</strong>. La résiliation prend effet à l&apos;issue de la période d&apos;abonnement en cours. Aucun remboursement n&apos;est dû pour la période déjà payée.</p>
+        <p><strong>Résiliation par le Marchand :</strong> Le Marchand peut résilier le contrat à tout moment avec un préavis de 30 jours, notifié par email à <strong>wallio.card@gmail.com</strong>. La résiliation prend effet à l&apos;issue de la période d&apos;abonnement en cours. Aucun remboursement n&apos;est dû pour la période déjà payée.</p>
         <p style={{ marginTop: 8 }}><strong>Résiliation par Wallio :</strong> Wallio peut résilier ou suspendre le contrat immédiatement, sans préavis ni indemnité, en cas de :</p>
         <ul style={{ paddingLeft: 20, marginTop: 8 }}>
           <li>Non-paiement à l&apos;échéance</li>
@@ -139,7 +139,7 @@ export default function ContratPage() {
         <p>Pour toute question relative au présent contrat :</p>
         <p style={{ marginTop: 4 }}>Mohamed Karim Mejbar — Wallio</p>
         <p>Quartier Founty, Secteur R, N°266, Agadir, Maroc</p>
-        <p><strong>walliocard@gmail.com</strong></p>
+        <p><strong>wallio.card@gmail.com</strong></p>
       </Section>
 
       <div style={{ marginTop: 48, paddingTop: 24, borderTop: "1px solid #E5E5EA", display: "flex", gap: 24, flexWrap: "wrap" }}>

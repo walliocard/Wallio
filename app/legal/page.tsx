@@ -17,7 +17,7 @@ export default function LegalPage() {
         <Row label="ICE" value="003655578000095" />
         <Row label="Identifiant Fiscal" value="42798171" />
         <Row label="Adresse" value="Quartier Founty, Secteur R, N°266, Agadir, Maroc" />
-        <Row label="Email" value="walliocard@gmail.com" />
+        <Row label="Email" value="wallio.card@gmail.com" />
         <Row label="Site web" value="app.walliocard.com" />
       </Section>
 
@@ -37,7 +37,7 @@ export default function LegalPage() {
       <Section title="Données personnelles">
         <p>Wallio collecte et traite des données personnelles conformément à sa <Link href="/privacy" style={{ color: "#007AFF" }}>Politique de confidentialité</Link> et au Règlement Général sur la Protection des Données (RGPD — UE 2016/679).</p>
         <p style={{ marginTop: 8 }}>Responsable du traitement : Mohamed Karim Mejbar</p>
-        <p>Contact : <strong>walliocard@gmail.com</strong></p>
+        <p>Contact : <strong>wallio.card@gmail.com</strong></p>
       </Section>
 
       <Section title="Cookies">

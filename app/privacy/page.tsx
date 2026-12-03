@@ -13,7 +13,7 @@ export default function PrivacyPage() {
 
       <Section title="1. Responsable du traitement">
         <p>Mohamed Karim Mejbar, auto-entrepreneur (ICE 003655578000095), exerçant sous le nom commercial <strong>Wallio</strong>, Quartier Founty, Secteur R, N°266, Agadir, Maroc.</p>
-        <p style={{ marginTop: 8 }}>Contact : <strong>walliocard@gmail.com</strong></p>
+        <p style={{ marginTop: 8 }}>Contact : <strong>wallio.card@gmail.com</strong></p>
       </Section>
 
       <Section title="2. Données collectées">
@@ -92,7 +92,7 @@ export default function PrivacyPage() {
           <li><strong>Opposition</strong> : vous opposer au traitement fondé sur l&apos;intérêt légitime</li>
           <li><strong>Retrait du consentement</strong> : retirer à tout moment votre consentement aux notifications push</li>
         </ul>
-        <p style={{ marginTop: 8 }}>Pour exercer ces droits : <strong>walliocard@gmail.com</strong>. Réponse sous 30 jours.</p>
+        <p style={{ marginTop: 8 }}>Pour exercer ces droits : <strong>wallio.card@gmail.com</strong>. Réponse sous 30 jours.</p>
         <p style={{ marginTop: 8 }}>Les clients finaux peuvent également supprimer leur compte directement depuis la page « Mes cartes » de l&apos;application.</p>
       </Section>
 
