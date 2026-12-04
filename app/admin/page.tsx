@@ -692,7 +692,7 @@ export default function AdminPage() {
         <p>Auto-entrepreneur · Wallio</p>
         <p>ICE : 003655578000095</p>
         <p>IF : 42798171</p>
-        <p>Quartier Founty, Secteur R, N°266<br>Agadir, Maroc</p>
+        <p>Sonaba, Secteur R, N°266<br>Agadir, Maroc</p>
         <p>wallio.card@gmail.com</p>
       </div>
       <div class="partie">
@@ -776,7 +776,7 @@ export default function AdminPage() {
 
     <div class="footer">
       Wallio · Mohamed Karim Mejbar · Auto-entrepreneur · ICE 003655578000095 · IF 42798171<br>
-      Quartier Founty, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com
+      Sonaba, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com
     </div>
 
   </div>
@@ -893,7 +893,7 @@ export default function AdminPage() {
     <div class="header">
       <div>
         <div class="brand-name">Wallio</div>
-        <div class="brand-sub">Mohamed Karim Mejbar · Auto-entrepreneur<br>ICE : 003655578000095 · IF : 42798171<br>Quartier Founty, Secteur R, N°266 · Agadir, Maroc<br>wallio.card@gmail.com · app.walliocard.com</div>
+        <div class="brand-sub">Mohamed Karim Mejbar · Auto-entrepreneur<br>ICE : 003655578000095 · IF : 42798171<br>Sonaba, Secteur R, N°266 · Agadir, Maroc<br>wallio.card@gmail.com · app.walliocard.com</div>
       </div>
       <div class="facture-label">
         <h1>FACTURE</h1>
@@ -915,7 +915,7 @@ export default function AdminPage() {
         <p>Auto-entrepreneur · Wallio</p>
         <p>ICE : 003655578000095</p>
         <p>IF : 42798171</p>
-        <p>Quartier Founty, Secteur R, N°266<br>Agadir, Maroc</p>
+        <p>Sonaba, Secteur R, N°266<br>Agadir, Maroc</p>
       </div>
       <div class="partie">
         <h3>Facturé à</h3>
@@ -976,7 +976,7 @@ export default function AdminPage() {
 
     <div class="footer">
       <p>Wallio · Mohamed Karim Mejbar · Auto-entrepreneur · ICE 003655578000095 · IF 42798171</p>
-      <p style="margin-top:4px">Quartier Founty, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com</p>
+      <p style="margin-top:4px">Sonaba, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com</p>
       <p style="margin-top:8px;font-style:italic">En application de la franchise en base de TVA, la TVA n'est pas applicable.</p>
     </div>
 

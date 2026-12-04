@@ -16,7 +16,7 @@ export default function ContratPage() {
 
       <Section title="ENTRE LES SOUSSIGNÉS">
         <p><strong>Le Prestataire :</strong></p>
-        <p>Mohamed Karim Mejbar, auto-entrepreneur, ICE 003655578000095, IF 42798171, Quartier Founty, Secteur R, N°266, Agadir, Maroc — exerçant sous le nom commercial <strong>Wallio</strong> — ci-après désigné « Wallio ».</p>
+        <p>Mohamed Karim Mejbar, auto-entrepreneur, ICE 003655578000095, IF 42798171, Sonaba, Secteur R, N°266, Agadir, Maroc — exerçant sous le nom commercial <strong>Wallio</strong> — ci-après désigné « Wallio ».</p>
         <p style={{ marginTop: 12 }}><strong>Le Client :</strong></p>
         <p>Tout commerçant, professionnel indépendant ou société ayant souscrit au service Wallio, dont les informations ont été renseignées lors de l&apos;inscription — ci-après désigné « le Marchand ».</p>
         <p style={{ marginTop: 12 }}>Il a été convenu et arrêté ce qui suit.</p>
@@ -138,7 +138,7 @@ export default function ContratPage() {
       <Section title="Contact">
         <p>Pour toute question relative au présent contrat :</p>
         <p style={{ marginTop: 4 }}>Mohamed Karim Mejbar — Wallio</p>
-        <p>Quartier Founty, Secteur R, N°266, Agadir, Maroc</p>
+        <p>Sonaba, Secteur R, N°266, Agadir, Maroc</p>
         <p><strong>wallio.card@gmail.com</strong></p>
       </Section>
 

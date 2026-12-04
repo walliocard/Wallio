@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <p style={{ color: "#6E6E73", marginBottom: 40 }}>Dernière mise à jour : septembre 2026</p>
 
       <Section title="1. Responsable du traitement">
-        <p>Mohamed Karim Mejbar, auto-entrepreneur (ICE 003655578000095), exerçant sous le nom commercial <strong>Wallio</strong>, Quartier Founty, Secteur R, N°266, Agadir, Maroc.</p>
+        <p>Mohamed Karim Mejbar, auto-entrepreneur (ICE 003655578000095), exerçant sous le nom commercial <strong>Wallio</strong>, Sonaba, Secteur R, N°266, Agadir, Maroc.</p>
         <p style={{ marginTop: 8 }}>Contact : <strong>wallio.card@gmail.com</strong></p>
       </Section>
 

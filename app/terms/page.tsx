@@ -13,7 +13,7 @@ export default function TermsPage() {
 
       <Section title="1. Parties">
         <p>Les présentes Conditions Générales d&apos;Utilisation (« CGU ») sont conclues entre :</p>
-        <p style={{ marginTop: 8 }}><strong>Wallio</strong>, service édité par Mohamed Karim Mejbar, auto-entrepreneur immatriculé sous le numéro ICE 003655578000095, IF 42798171, dont le siège est situé Quartier Founty, Secteur R, N°266, Agadir, Maroc (ci-après « Wallio » ou « le Prestataire »),</p>
+        <p style={{ marginTop: 8 }}><strong>Wallio</strong>, service édité par Mohamed Karim Mejbar, auto-entrepreneur immatriculé sous le numéro ICE 003655578000095, IF 42798171, dont le siège est situé Sonaba, Secteur R, N°266, Agadir, Maroc (ci-après « Wallio » ou « le Prestataire »),</p>
         <p style={{ marginTop: 8 }}>et tout commerçant, professionnel ou établissement créant un compte sur la plateforme Wallio (ci-après « le Marchand »).</p>
         <p style={{ marginTop: 8 }}>L&apos;utilisation du service par le Marchand vaut acceptation pleine et entière des présentes CGU.</p>
       </Section>
@@ -107,7 +107,7 @@ export default function TermsPage() {
 
       <Section title="13. Contact">
         <p>Pour toute question relative aux présentes CGU : <strong>wallio.card@gmail.com</strong></p>
-        <p>Mohamed Karim Mejbar — Wallio — Quartier Founty, Secteur R, N°266, Agadir, Maroc</p>
+        <p>Mohamed Karim Mejbar — Wallio — Sonaba, Secteur R, N°266, Agadir, Maroc</p>
       </Section>
 
       <div style={{ marginTop: 48, paddingTop: 24, borderTop: "1px solid #E5E5EA", display: "flex", gap: 24, flexWrap: "wrap" }}>

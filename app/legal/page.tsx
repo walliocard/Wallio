@@ -16,7 +16,7 @@ export default function LegalPage() {
         <Row label="Statut" value="Auto-entrepreneur" />
         <Row label="ICE" value="003655578000095" />
         <Row label="Identifiant Fiscal" value="42798171" />
-        <Row label="Adresse" value="Quartier Founty, Secteur R, N°266, Agadir, Maroc" />
+        <Row label="Adresse" value="Sonaba, Secteur R, N°266, Agadir, Maroc" />
         <Row label="Email" value="wallio.card@gmail.com" />
         <Row label="Site web" value="app.walliocard.com" />
       </Section>
