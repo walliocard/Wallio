@@ -85,16 +85,11 @@ export default function InstallBanner() {
       {/* Instructions */}
       <div style={{ margin: "0 14px 14px", padding: "12px 14px", borderRadius: 16, background: "rgba(255,255,255,0.65)", backdropFilter: "blur(12px)" }}>
         {isIos ? (
-          // iPhone : l'app existe sur l'App Store → téléchargement direct (plus de PWA).
-          <a
-            href={APP_STORE_URL}
-            style={{
-              display: "block", width: "100%", boxSizing: "border-box", padding: "12px", borderRadius: 12,
-              textAlign: "center", textDecoration: "none",
-              background: "linear-gradient(135deg,#5B7CFA,#7C5BFA)",
-              color: "white", fontSize: 14, fontWeight: 600,
-            }}>
-            Télécharger sur l&apos;App Store
+          // iPhone : badge officiel App Store → téléchargement direct (plus de PWA).
+          <a href={APP_STORE_URL} aria-label="Télécharger dans l'App Store"
+            style={{ display: "flex", justifyContent: "center", textDecoration: "none" }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/appstore-badge-fr.svg" alt="Télécharger dans l'App Store" style={{ height: 52, width: "auto" }} />
           </a>
         ) : deferredPrompt ? (
           // Android avec prompt natif disponible

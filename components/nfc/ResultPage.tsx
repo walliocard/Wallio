@@ -296,6 +296,7 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
   const rootClass = `rp ${phase === "loading" ? "rp-loading" : "rp-anim"}`;
   // Dans l'app native (ouverte via Universal Link) : pas d'invite à télécharger l'app.
   const isNativeApp = typeof navigator !== "undefined" && /WallioClient/.test(navigator.userAgent);
+  const isIOSDevice = typeof navigator !== "undefined" && /iphone|ipad|ipod/i.test(navigator.userAgent);
 
   // ── Contenu résultat (calculé seulement quand on a la réponse)
   let tileNode: React.ReactNode = null;
@@ -495,11 +496,21 @@ export default function ResultPage({ merchant, result }: { merchant: StampMercha
                   }}>Ajouter à {walletName}</a>
               ) : null}
               {!isNativeApp && (
-                <button type="button" className="rp-inst" onClick={onInstall}>
-                  <img src="/wallio-instagram-profil.png" alt="" />
-                  <div><b>Wallio</b><small>Toutes vos cartes au même endroit</small></div>
-                  <span className="rp-get">Obtenir</span>
-                </button>
+                isIOSDevice ? (
+                  // iPhone : badge officiel App Store → téléchargement direct
+                  <a href={APP_STORE_URL} aria-label="Télécharger dans l'App Store"
+                    style={{ display: "block", textAlign: "center" }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/appstore-badge-fr.svg" alt="Télécharger dans l'App Store" style={{ height: 52, width: "auto" }} />
+                  </a>
+                ) : (
+                  // Android : pas d'App Store → garder l'ajout à l'écran d'accueil
+                  <button type="button" className="rp-inst" onClick={onInstall}>
+                    <img src="/wallio-instagram-profil.png" alt="" />
+                    <div><b>Wallio</b><small>Toutes vos cartes au même endroit</small></div>
+                    <span className="rp-get">Obtenir</span>
+                  </button>
+                )
               )}
               {/* Capture email — clients sans email seulement */}
               {client && !client.email && (
