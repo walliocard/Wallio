@@ -7,10 +7,15 @@ set -e
 # Désactive l'auto-update Homebrew (plus rapide, pas de messages stash/restore)
 export HOMEBREW_NO_AUTO_UPDATE=1
 
-# Node.js 20 LTS (le CLI Capacitor 7.6.9 tourne sur Node 20 ; le CLI 8 exigerait Node 22)
-brew install node@20 2>/dev/null || true
-brew link --force --overwrite node@20 2>/dev/null || true
-export PATH="/opt/homebrew/opt/node@20/bin:$PATH"
+# Node.js 22 LTS (Node 20 est déprécié depuis oct. 2026 → son install brew peut
+# échouer ; 22 est supporté par Capacitor 7 ET 8). On NE masque PAS l'échec d'install,
+# sinon node reste introuvable et le script sort en 127 plus loin (bug du build 53).
+brew install node@22
+brew link --force --overwrite node@22 2>/dev/null || true
+export PATH="/opt/homebrew/opt/node@22/bin:$PATH"
+
+# Vérif explicite : si node manque, on échoue clairement ici (pas un 127 obscur)
+command -v node >/dev/null 2>&1 || { echo "ERREUR: node introuvable après install brew"; exit 1; }
 
 echo "Node: $(node --version)"
 echo "npm:  $(npm --version)"
