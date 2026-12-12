@@ -7,5 +7,7 @@
 		<string>webcredentials:app.walliocard.com</string>
 		<string>applinks:app.walliocard.com</string>
 	</array>
+	<key>aps-environment</key>
+	<string>development</string>
 </dict>
 </plist>

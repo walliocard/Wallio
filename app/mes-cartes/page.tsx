@@ -704,12 +704,41 @@ export default function MesCartesPage() {
   const [isAndroid, setIsAndroid] = useState(false);
   useEffect(() => { setIsAndroid(/android/i.test(navigator.userAgent)); }, []);
 
+  // App native iOS : init du tap sur notif + rafraîchit le token push si déjà autorisé.
+  // (les device tokens APNS peuvent changer → on remet à jour à chaque ouverture)
+  useEffect(() => {
+    if (cards.length === 0) return;
+    (async () => {
+      try {
+        const { isNativeIos, initNativePushTap, refreshNativePushIfGranted } = await import("@/lib/native-push");
+        if (!isNativeIos()) return;
+        await initNativePushTap();
+        const token = await refreshNativePushIfGranted();
+        if (token) {
+          await Promise.all(cards.map(c => updateDoc(doc(db, "clients", c.clientId), { native_push_token: token }).catch(() => {})));
+        }
+      } catch { /* */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cards.length]);
+
   const [enablingNotif, setEnablingNotif] = useState(false);
 
   async function enableNotifications(_targetClientId: string) {
     if (enablingNotif) return;
     setEnablingNotif(true);
     try {
+      // App native iOS : push APNS natif (le web Notification/FCM ne marche pas dans la WebView)
+      const { isNativeIos, registerNativePush } = await import("@/lib/native-push");
+      if (isNativeIos()) {
+        const nativeToken = await registerNativePush();
+        if (nativeToken) {
+          await Promise.all(cards.map(c => updateDoc(doc(db, "clients", c.clientId), { native_push_token: nativeToken })));
+          setCards(prev => prev.map(c => ({ ...c, hasFcmToken: true })));
+        }
+        setEnablingNotif(false);
+        return;
+      }
       const permission = await Notification.requestPermission();
       if (permission !== "granted") { setEnablingNotif(false); return; }
       const { registerFcmToken } = await import("@/lib/fcm");

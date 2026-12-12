@@ -65,3 +65,54 @@ export async function pushPassUpdate(pushToken: string): Promise<void> {
     req.on("error", (err) => { client.close(); reject(err); });
   });
 }
+
+// Bundle de l'app CLIENT native (iOS). Topic distinct du pass (PASS_TYPE_ID).
+const APP_BUNDLE_ID = process.env.APPLE_CLIENT_BUNDLE_ID || "com.wallio.client";
+
+// Notification ALERTE visible (lock screen / bannière) vers l'app native cliente.
+// Réutilise la même clé d'auth APNS team-level (ES256) que les push de pass.
+// token = APNS device token de l'app (différent du apns_push_token du pass Wallet).
+export async function pushAppAlert(
+  deviceToken: string,
+  title: string,
+  body: string,
+  data?: Record<string, string>
+): Promise<void> {
+  if (missingConfig()) {
+    console.warn("[APNS alert] Variables manquantes — push ignoré");
+    return;
+  }
+
+  const jwt = buildJwt();
+  const payload = JSON.stringify({
+    aps: { alert: { title, body }, sound: "default" },
+    ...(data || {}),
+  });
+
+  return new Promise((resolve, reject) => {
+    const client = http2.connect(`https://${APNS_HOST}`);
+    client.on("error", reject);
+
+    const req = client.request({
+      ":method": "POST",
+      ":path": `/3/device/${deviceToken}`,
+      "authorization": `bearer ${jwt}`,
+      "apns-push-type": "alert",
+      "apns-priority": "10",
+      "apns-topic": APP_BUNDLE_ID,
+      "content-type": "application/json",
+    });
+
+    req.write(payload);
+    req.end();
+
+    req.on("response", (headers) => {
+      const status = headers[":status"] as number;
+      client.close();
+      if (status === 200) resolve();
+      else reject(new Error(`APNS alert status ${status}`));
+    });
+
+    req.on("error", (err) => { client.close(); reject(err); });
+  });
+}

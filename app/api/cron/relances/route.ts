@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { Timestamp, FieldValue, DocumentReference } from "firebase-admin/firestore";
 import { randomUUID } from "crypto";
 import { adminDb, adminMessaging } from "@/lib/admin";
-import { pushPassUpdate } from "@/lib/apple-wallet/apns";
+import { pushPassUpdate, pushAppAlert } from "@/lib/apple-wallet/apns";
 
 export async function GET(req: Request) {
   if (!process.env.CRON_SECRET || req.headers.get("authorization") !== `Bearer ${process.env.CRON_SECRET}`) {
@@ -63,6 +63,17 @@ export async function GET(req: Request) {
           const msg = err instanceof Error ? err.message : String(err);
           if (msg.includes("410") || msg.includes("400")) {
             clientDoc.ref.update({ apns_push_token: null }).catch(() => {});
+          }
+        });
+      }
+      // App native iOS — notif push visible
+      if (client.native_push_token && message) {
+        pushAppAlert(client.native_push_token as string, `${marchand.nom} vous attend !`, message, {
+          url: "https://app.walliocard.com/mes-cartes",
+        }).catch((err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("410") || msg.includes("400")) {
+            clientDoc.ref.update({ native_push_token: null }).catch(() => {});
           }
         });
       }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuth as getAdminAuth } from "firebase-admin/auth";
 import { FieldValue } from "firebase-admin/firestore";
 import { adminDb, adminMessaging } from "@/lib/admin";
-import { pushPassUpdate } from "@/lib/apple-wallet/apns";
+import { pushPassUpdate, pushAppAlert } from "@/lib/apple-wallet/apns";
 import { randomUUID } from "crypto";
 
 export async function POST(req: Request) {
@@ -57,6 +57,7 @@ export async function POST(req: Request) {
     const tokenDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
     const allRefs: FirebaseFirestore.DocumentReference[] = [];
     const apnsDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
+    const nativeDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
     const gwWalletIds: string[] = [];
 
     filteredDocs.forEach(doc => {
@@ -69,6 +70,10 @@ export async function POST(req: Request) {
       }
       if (data.apns_push_token) {
         apnsDocs.push({ token: data.apns_push_token, ref: doc.ref });
+      }
+      // App native cliente (iOS) : token APNS de l'app = notif push native visible
+      if (data.native_push_token) {
+        nativeDocs.push({ token: data.native_push_token as string, ref: doc.ref });
       }
       if (data.wallet_type === "google" && data.wallet_id) {
         gwWalletIds.push(data.wallet_id as string);
@@ -115,6 +120,23 @@ export async function POST(req: Request) {
         })).then(r => r.reduce((a: number, b: number) => a + b, 0))
       : Promise.resolve(0);
 
+    // Push natif iOS (app cliente) — notif visible sur l'écran verrouillé
+    const nativePromise = nativeDocs.length > 0
+      ? Promise.all(nativeDocs.map(async ({ token, ref }) => {
+          try {
+            await pushAppAlert(token, notifTitle, notifBody, { url: `${appUrl}/mes-cartes` });
+            return 1;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            // 410 BadDeviceToken / 400 : token invalide → on le nettoie
+            if (msg.includes("410") || msg.includes("400")) {
+              await ref.update({ native_push_token: null }).catch(() => {});
+            }
+            return 0;
+          }
+        })).then(r => r.reduce((a: number, b: number) => a + b, 0))
+      : Promise.resolve(0);
+
     const fcmPromise = tokenDocs.length > 0
       ? (async () => {
           const messaging = adminMessaging();
@@ -152,7 +174,8 @@ export async function POST(req: Request) {
         })()
       : Promise.resolve({ sent: 0, failed: 0 });
 
-    const [apnsSent, { sent, failed }] = await Promise.all([apnsPromise, fcmPromise]);
+    const [apnsSent, nativeSent, { sent, failed }] = await Promise.all([apnsPromise, nativePromise, fcmPromise]);
+    void nativeSent;
 
     // Google Wallet — PATCH pass (skipFcm=true car FCM déjà géré ci-dessus)
     if (gwWalletIds.length > 0) {
