@@ -64,6 +64,39 @@ export async function GET(
   const m = marchand;
   const ld = getWalletLang(m.langue as string | undefined);
   const palierInfo = prochainPalierInfo(m as Record<string, unknown>, client as Record<string, unknown>);
+
+  // Sélection du message de notif par RÉCENCE : le plus récemment déclenché gagne CE push.
+  // Candidats : message marchand (current_message / notif_sent_at), anniversaire (birthday_bonus_at),
+  // relance (relance_pending_at). Chacun conserve son propre push APNS → tous finissent par être
+  // délivrés ; au moment où le marchand envoie, son message est le plus récent donc il passe devant.
+  const notifPick = (() => {
+    const cands: { msg: string; at: number }[] = [];
+    const cm = m.current_message as string | undefined;
+    const cmExp = m.message_expires_at as string | undefined;
+    const cmAt = m.notif_sent_at ? Date.parse(m.notif_sent_at as string) : NaN;
+    if (cm && Number.isFinite(cmAt) && !(cmExp && new Date(cmExp) < new Date())) {
+      cands.push({ msg: cm, at: cmAt });
+    }
+    if (client.birthday_bonus === true) {
+      const a = (m.automatisations as Record<string, unknown> | undefined)?.anniversaire as Record<string, unknown> | undefined;
+      cands.push({
+        msg: (a?.message as string | undefined) || "Joyeux anniversaire !",
+        at: client.birthday_bonus_at ? Date.parse(client.birthday_bonus_at as string) : 0,
+      });
+    }
+    if (client.relance_pending === true) {
+      const r = (m.automatisations as Record<string, unknown> | undefined)?.relance as Record<string, unknown> | undefined;
+      const rm = r?.message as string | undefined;
+      if (rm) cands.push({ msg: rm, at: client.relance_pending_at ? Date.parse(client.relance_pending_at as string) : 0 });
+    }
+    if (cands.length === 0) return { msg: undefined as string | undefined, at: undefined as string | undefined };
+    const best = cands.sort((x, y) => y.at - x.at)[0];
+    const atIso = Number.isFinite(best.at) && best.at > 0
+      ? new Date(best.at).toISOString()
+      : (m.notif_sent_at as string | undefined);
+    return { msg: best.msg, at: atIso };
+  })();
+
   const pkpass = await buildPkpass({
     walletId: serialNumber,
     authToken: client.apns_auth_token,
@@ -101,27 +134,9 @@ export async function GET(
     description: m.apple_description || undefined,
     // Horodatage du dernier envoi → fait changer le champ déclencheur (last_notif) à chaque notif,
     // pour que le changeMessage parte même si le texte est identique (sinon notif générique).
-    notifSentAt: (m.notif_sent_at as string | undefined) || undefined,
+    notifSentAt: notifPick.at,
     locations: m.apple_location ? [m.apple_location as { latitude: number; longitude: number; relevantText?: string }] : undefined,
-    messagePush: (() => {
-      // Priorité 1 : message anniversaire si birthday_bonus actif sur ce client
-      if (client.birthday_bonus === true) {
-        const annivMsg = (m.automatisations as Record<string, unknown> | undefined)?.anniversaire as Record<string, unknown> | undefined;
-        return (annivMsg?.message as string | undefined) || "Joyeux anniversaire !";
-      }
-      // Priorité 2 : message de relance si relance_pending actif
-      if (client.relance_pending === true) {
-        const relanceMsg = (m.automatisations as Record<string, unknown> | undefined)?.relance as Record<string, unknown> | undefined;
-        const msg = relanceMsg?.message as string | undefined;
-        if (msg) return msg;
-      }
-      // Priorité 3 : message custom du marchand (non expiré)
-      const msg = m.current_message as string | undefined;
-      const exp = m.message_expires_at as string | undefined;
-      if (!msg) return undefined;
-      if (exp && new Date(exp) < new Date()) return undefined;
-      return msg;
-    })(),
+    messagePush: notifPick.msg,
     stampsOnStrip:    m.apple_stamps_on_strip === true,
     stripStampStyle:  m.apple_strip_stamp_style || "dot",
     stampColor:       m.apple_stamp_color       || "#FFFFFF",

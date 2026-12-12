@@ -48,6 +48,7 @@ export async function GET(req: Request) {
       };
       await clientDoc.ref.update({
         relance_pending: true,
+        relance_pending_at: new Date().toISOString(),
         notifs: FieldValue.arrayUnion(notifRecord),
       });
 

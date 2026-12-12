@@ -61,6 +61,7 @@ export async function GET(req: Request) {
       await clientDoc.ref.update({
         birthday_bonus: true,
         birthday_bonus_year: currentYear,
+        birthday_bonus_at: new Date().toISOString(),
         notifs: FieldValue.arrayUnion(notifRecord),
       });
 

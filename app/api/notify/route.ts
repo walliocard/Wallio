@@ -89,7 +89,9 @@ export async function POST(req: Request) {
     const firestoreBatch = db.batch();
     for (const ref of allRefs) {
       const update: Record<string, unknown> = { notifs: FieldValue.arrayUnion(notifRecord) };
-      if (segment === "inactifs") update.relance_pending = true;
+      // NOTE : un envoi manuel ne doit JAMAIS poser relance_pending (ce flag appartient
+      // uniquement au cron relances). Sinon les clients inactifs recevraient le template
+      // « relance » au lieu du message que le marchand vient d'écrire.
       firestoreBatch.update(ref, update);
     }
     await firestoreBatch.commit();

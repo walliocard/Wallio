@@ -2151,7 +2151,12 @@ async function resizeImage(file: File, maxW: number): Promise<string> {
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width*ratio);
       canvas.height = Math.round(img.height*ratio);
-      canvas.getContext("2d")!.drawImage(img,0,0,canvas.width,canvas.height);
+      const ctx = canvas.getContext("2d")!;
+      // Export JPEG = pas d'alpha : on remplit d'abord en BLANC, sinon toute zone
+      // transparente du logo devient NOIRE (cas de l'icône de notif qui s'affichait en noir).
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
       resolve(canvas.toDataURL("image/jpeg",0.85));
     };
     img.onerror = reject;
