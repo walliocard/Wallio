@@ -451,7 +451,7 @@ export default function ClientsPage() {
                         Choix
                       </span>
                     )}
-                    {annivCustom && client.birthday_bonus && (
+                    {annivCustom && client.birthday_bonus && isAnniversaire && (
                       <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full flex-shrink-0"
                         style={{ background: "rgba(255,45,85,0.12)", color: "#FF2D55" }}>
                         Anniversaire !
@@ -488,7 +488,7 @@ export default function ClientsPage() {
                   >
                     {validatingId === client.id ? "…" : "Valider"}
                   </button>
-                ) : annivCustom && client.birthday_bonus ? (
+                ) : annivCustom && client.birthday_bonus && isAnniversaire ? (
                   <button
                     onClick={e => { e.preventDefault(); e.stopPropagation(); handleValiderAnniv(client.id); }}
                     disabled={annivValidatingId === client.id}

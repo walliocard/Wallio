@@ -292,7 +292,7 @@ export default function HistoriquePage() {
                         <button
                           onClick={hasGroup ? () => toggleExpand(e.id) : undefined}
                           className={`w-full flex items-center gap-3 px-4 py-3 text-left ${hasGroup ? "active:opacity-70" : ""}`}
-                          style={{ background: "none", border: "none", cursor: hasGroup ? "pointer" : "default" }}>
+                          style={{ background: "none", border: "none", cursor: hasGroup ? "pointer" : "default", WebkitTapHighlightColor: hasGroup ? undefined : "transparent" }}>
                           {/* Source icon */}
                           <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
                             style={{ background: tc.bg }}>
