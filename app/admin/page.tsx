@@ -15,6 +15,7 @@ type Marchand = {
   id: string; nom: string; email: string; actif: boolean;
   date_inscription?: { seconds: number }; nfc_id?: string;
   logo_url?: string; couleur_principale?: string; couleur_secondaire?: string;
+  apple_bg_color?: string | null;
   comptoir_couleur?: "lavande" | "marchand";
   is_test?: boolean;
   abonnement_statut?: "actif" | "en_attente" | "suspendu";
@@ -445,9 +446,12 @@ export default function AdminPage() {
 
   // Options de personnalisation carte comptoir (admin only).
   // Logo + nom toujours ; couleur marchand seulement si le réglage = "marchand" (défaut = lavande).
+  // Couleur de la carte de fidélité du marchand = fond de sa carte Wallet (apple_bg_color),
+  // pas couleur_principale (souvent le bleu par défaut).
+  const couleurMarchand = (m: Marchand) => m.apple_bg_color || m.couleur_principale || null;
   function comptoirOpts(m: Marchand) {
     return {
-      couleur: m.comptoir_couleur === "marchand" ? (m.couleur_principale || null) : null,
+      couleur: m.comptoir_couleur === "marchand" ? couleurMarchand(m) : null,
       logoUrl: m.logo_url,
       nom: m.nom,
     };
@@ -1494,7 +1498,7 @@ export default function AdminPage() {
                   return (
                     <button key={v} onClick={() => setComptoirCouleur(selected, v)}
                       style={{ flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 12, fontWeight: 600, border: `1px solid ${active ? T.btnBg : T.border}`, background: active ? T.btnBg : "transparent", color: active ? T.btnFg : T.sec, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                      {v === "marchand" && <span style={{ width: 11, height: 11, borderRadius: "50%", background: selected.couleur_principale || "#8A5CF6", border: "1px solid rgba(0,0,0,0.15)" }} />}
+                      {v === "marchand" && <span style={{ width: 11, height: 11, borderRadius: "50%", background: couleurMarchand(selected) || "#8A5CF6", border: "1px solid rgba(0,0,0,0.15)" }} />}
                       {label}
                     </button>
                   );
