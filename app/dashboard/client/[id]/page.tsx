@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useState, use, useMemo } from "react";
-import { useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 import { useAuth } from "@/lib/auth-context";
 import { getAuth } from "firebase/auth";
 import { formatName, formatMois, formatLigneDate } from "@/lib/format";
 import { Passage, FILTRES, categorie, type Mouvement } from "@/components/dashboard/Passage";
+import BackButton from "@/components/dashboard/BackButton";
 
 interface ClientInfo {
   id: string;
@@ -35,7 +35,6 @@ function exportCSV(entries: Mouvement[], nom: string) {
 
 export default function ClientHistoriquePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const router = useRouter();
   const { user, marchand } = useAuth();
   const [client, setClient] = useState<ClientInfo | null>(null);
   const [entries, setEntries] = useState<Mouvement[]>([]);
@@ -81,13 +80,10 @@ export default function ClientHistoriquePage({ params }: { params: Promise<{ id:
     <div className="px-5 md:px-8 pb-36 md:pb-10 max-w-3xl mx-auto" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
       {/* En-tête */}
       <header className="flex items-center gap-3 mb-4" style={{ minHeight: 52 }}>
-        <button onClick={() => router.back()} aria-label="Retour" className="flex-none grid place-items-center active:opacity-60"
-          style={{ width: 44, height: 44, borderRadius: 13, background: "#FFF", border: "1px solid rgba(0,0,0,0.08)" }}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1D1D1F" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
-        </button>
+        <BackButton />
         <div className="flex-1 min-w-0">
-          <h1 className="text-[24px] font-semibold tracking-[-0.5px] leading-7" style={{ color: "#1D1D1F" }}>Historique</h1>
-          {nomComplet && <p className="text-[15px] leading-5 truncate" style={{ color: "#6E6E73" }}>{nomComplet}</p>}
+          <h1 className="text-[20px] font-semibold tracking-[-0.3px] leading-6" style={{ color: "var(--fg)" }}>Historique</h1>
+          {nomComplet && <p className="text-[13px] leading-5 truncate" style={{ color: "var(--fg-secondary)" }}>{nomComplet}</p>}
         </div>
         {!vide && !Capacitor.isNativePlatform() && entries.length > 0 && (
           <button onClick={() => exportCSV(entries, client?.prenom || "client")} aria-label="Exporter" className="flex-none grid place-items-center active:opacity-60"
@@ -120,14 +116,14 @@ export default function ClientHistoriquePage({ params }: { params: Promise<{ id:
               const actif = filtre === f.key;
               return (
                 <button key={f.key} onClick={() => setFiltre(f.key)}
-                  className="flex-none font-medium active:opacity-70"
+                  className="flex-none text-[13px] font-medium active:opacity-70"
                   style={{
-                    height: 44, padding: "0 14px", borderRadius: 13,
-                    background: actif ? "#1D1D1F" : "#FFF",
-                    border: `1px solid ${actif ? "#1D1D1F" : "rgba(0,0,0,0.08)"}`,
-                    color: actif ? "#FFF" : "#1D1D1F",
+                    height: 38, padding: "0 13px", borderRadius: 11,
+                    background: actif ? "var(--fg)" : "var(--glass-bg)",
+                    border: `1px solid ${actif ? "var(--fg)" : "var(--border)"}`,
+                    color: actif ? "var(--bg)" : "var(--fg)",
                   }}>
-                  {f.label} <i className="not-italic tabular-nums" style={{ color: actif ? "#C9C9CE" : "#6E6E73" }}>{counts[f.key]}</i>
+                  {f.label} <i className="not-italic tabular-nums" style={{ color: actif ? "var(--fg-tertiary)" : "var(--fg-secondary)", opacity: actif ? 0.8 : 1 }}>{counts[f.key]}</i>
                 </button>
               );
             })}
@@ -136,10 +132,10 @@ export default function ClientHistoriquePage({ params }: { params: Promise<{ id:
           {/* Lignes groupées par mois */}
           {parMois.map(([mois, items]) => (
             <div key={mois}>
-              <h2 className="text-[15px] font-semibold mt-5 mb-2 ml-0.5" style={{ color: "#6E6E73" }}>{mois}</h2>
-              <section className="rounded-2xl overflow-hidden" style={{ background: "#FFF", border: "1px solid rgba(0,0,0,0.08)" }}>
+              <h2 className="text-[13px] font-medium mt-5 mb-2 ml-0.5" style={{ color: "var(--fg-secondary)" }}>{mois}</h2>
+              <section className="rounded-2xl overflow-hidden" style={{ background: "var(--glass-bg)", border: "1px solid var(--border)" }}>
                 {items.map((m, i) => (
-                  <div key={m.id} style={{ borderTop: i > 0 ? "1px solid #E5E5EA" : "none" }}>
+                  <div key={m.id} style={{ borderTop: i > 0 ? "1px solid var(--border)" : "none" }}>
                     <Passage m={m} objectifFallback={objectif} />
                   </div>
                 ))}

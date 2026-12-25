@@ -3,6 +3,7 @@
 import { useAuth } from "@/lib/auth-context";
 import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
+import BackButton from "@/components/dashboard/BackButton";
 import { saveMarchandFields } from "@/lib/save-marchand";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -872,10 +873,7 @@ export default function CartePage() {
         background: "var(--glass-bg)", backdropFilter: "blur(20px)", flexShrink: 0,
       }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <Link href="/dashboard/plus" style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 14, color: "var(--accent)", textDecoration: "none", flexShrink: 0 }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-            Plus
-          </Link>
+          <BackButton href="/dashboard/plus" />
           <div>
             <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", color: "var(--fg-tertiary)" }}>
               Carte Apple Wallet

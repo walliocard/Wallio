@@ -11,7 +11,7 @@ import {
   type Client, type Marchand, type TamponResult,
 } from "@/lib/loyalty";
 import { useAuth } from "@/lib/auth-context";
-import { Icons } from "@/components/dashboard/icons";
+import BackButton from "@/components/dashboard/BackButton";
 import { haptic } from "@/lib/haptics";
 
 const AVATAR_PALETTES = [
@@ -349,10 +349,7 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
   if (deleted) return (
     <main className="min-h-screen pb-10" style={{ background: "var(--bg)" }}>
       <div className="max-w-lg mx-auto px-5" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 16px)" }}>
-        <Link href="/dashboard/clients" className="inline-flex items-center gap-1.5 mb-10 text-[14px]" style={{ color: "var(--accent)" }}>
-          <Icons.ArrowLeft size={15} />
-          Clients
-        </Link>
+        <div className="mb-10"><BackButton href="/dashboard/clients" /></div>
         <p className="text-[15px] font-medium" style={{ color: "var(--fg-secondary)" }}>Client supprimé.</p>
       </div>
     </main>
@@ -377,16 +374,11 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
 
       <div className="max-w-lg mx-auto px-5" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 16px)" }}>
 
-        {/* Retour */}
-        <Link href="/dashboard/clients" className="inline-flex items-center gap-1.5 mb-6 text-[14px]" style={{ color: "var(--accent)" }}>
-          <Icons.ArrowLeft size={15} />
-          Clients
-        </Link>
-
-        {/* Header */}
-        <div className="flex items-center gap-4 mb-5">
+        {/* Header : retour carré + avatar + nom (comme la maquette) */}
+        <div className="flex items-center gap-3 mb-5">
+          <BackButton href="/dashboard/clients" />
           <div
-            className="w-14 h-14 rounded-full flex items-center justify-center font-bold text-[18px] flex-shrink-0"
+            className="w-12 h-12 rounded-full flex items-center justify-center font-semibold text-[17px] flex-shrink-0"
             style={{ background: aColor.bg, color: aColor.text }}
           >
             {initiales}
@@ -454,44 +446,39 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
 
         {/* Tampons */}
         <div className="rounded-2xl p-5 mb-4" style={{ background: "var(--glass-bg)", border: "1px solid var(--border)" }}>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-[15px] font-semibold" style={{ color: "var(--fg)" }}>
-              {client.tampons} / {objectif} tampons
-            </p>
-            <p className="text-[12px]" style={{ color: "var(--fg-tertiary)" }}>{cap(nomRecompense)}</p>
-          </div>
-
-          {objectif <= 12 ? (
-            <div>
-              <div className="flex flex-wrap gap-2">
-                {Array.from({ length: objectif }).map((_, i) => (
-                  <div
-                    key={i}
-                    className="w-8 h-8 rounded-full"
-                    style={i < client.tampons
-                      ? {
-                          background: "var(--wallio-gradient)",
-                          boxShadow: "0 2px 8px rgba(139,92,246,0.35)",
-                          animation: showCheck && i === client.tampons - 1
-                            ? "success-pop 0.4s cubic-bezier(0.34,1.56,0.64,1)"
-                            : undefined,
-                        }
-                      : { background: "transparent", border: "1.5px solid var(--border)" }
-                    }
-                  />
-                ))}
-              </div>
-              {modeRecompense === "flex" && !client.choix_fait && (() => {
-                const palierInter = (m?.palier_intermediaire as number) || 5;
-                return (
-                  <p className="text-[11px] mt-2" style={{ color: "var(--fg-tertiary)" }}>
-                    Au tampon {palierInter} : {cap((m?.nom_recompense_petit as string) || "petite récompense")} · Au tampon {objectif} : {cap((m?.nom_recompense_grand as string) || "grande récompense")}
+          {(() => {
+            const reste = Math.max(0, objectif - client.tampons);
+            const pret = client.recompense_en_attente || reste === 0;
+            const labelReste = pret ? "Récompense prête" : `Encore ${reste} tampon${reste > 1 ? "s" : ""}`;
+            const cols = objectif <= 5 ? objectif : Math.ceil(objectif / 2);
+            const size = cols <= 5 ? 28 : 20;
+            const gap = cols <= 5 ? 10 : 6;
+            return (
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex-none">
+                  <p style={{ fontSize: 34, lineHeight: "38px", fontWeight: 600, letterSpacing: "-1px", color: "var(--fg)", fontVariantNumeric: "tabular-nums" }}>
+                    {client.tampons}<span style={{ fontSize: 20, fontWeight: 500, letterSpacing: 0, color: "var(--fg-tertiary)" }}>/{objectif}</span>
                   </p>
-                );
-              })()}
-            </div>
-          ) : (
-            <div>
+                  <p className="mt-0.5 text-[15px]" style={{ color: "var(--fg-secondary)" }}>{labelReste}</p>
+                </div>
+                {objectif <= 14 && (
+                  <div style={{ display: "grid", gridTemplateColumns: `repeat(${cols}, ${size}px)`, gap, justifyContent: "end" }}>
+                    {Array.from({ length: objectif }).map((_, i) => (
+                      <div key={i} style={{
+                        height: size, width: size, borderRadius: "50%",
+                        ...(i < client.tampons
+                          ? { background: "var(--wallio-gradient)", animation: showCheck && i === client.tampons - 1 ? "success-pop 0.4s cubic-bezier(0.34,1.56,0.64,1)" : undefined }
+                          : { background: "transparent", border: "1.5px solid #DADAE0" }),
+                      }} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+          {objectif >= 15 && (
+            <div className="mt-4">
               <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "var(--border)" }}>
                 <div
                   className="h-full rounded-full transition-all duration-500"

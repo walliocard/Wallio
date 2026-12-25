@@ -73,13 +73,13 @@ export function Passage({ m, objectifFallback }: { m: Mouvement; objectifFallbac
         <Icone cat={cat} />
       </span>
       <span className="flex-1 min-w-0">
-        <b className="block font-medium leading-5 truncate" style={{ color: "#1D1D1F" }}>{titrePassage(m)}</b>
-        <small className="block text-[13px] leading-[18px] tabular-nums" style={{ color: "#6E6E73" }}>
+        <b className="block text-[14px] font-medium leading-5 truncate" style={{ color: "var(--fg)" }}>{titrePassage(m)}</b>
+        <small className="block text-[12px] leading-[17px] tabular-nums" style={{ color: "var(--fg-secondary)" }}>
           {formatLigneDate(m.created_at)} · {CAT_LABEL[cat]}
         </small>
       </span>
-      <span className="text-[16px] font-semibold tabular-nums" style={{ color: "#1D1D1F" }}>
-        {m.tampons_apres}{objectif ? <i className="not-italic text-[13px] font-medium" style={{ color: "#8E8E93" }}>/{objectif}</i> : null}
+      <span className="text-[14px] font-medium tabular-nums" style={{ color: "var(--fg)" }}>
+        {m.tampons_apres}{objectif ? <i className="not-italic text-[12px] font-normal" style={{ color: "var(--fg-tertiary)" }}>/{objectif}</i> : null}
       </span>
     </div>
   );

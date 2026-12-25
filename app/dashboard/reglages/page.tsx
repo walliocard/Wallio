@@ -11,6 +11,7 @@ import { getAuth, signOut } from "firebase/auth";
 import { haptic, HAPTICS_KEY, isHapticsEnabled } from "@/lib/haptics";
 import { statutOuverture, JOUR_ORDER, type Horaires, type Plage } from "@/lib/horaires";
 import Link from "next/link";
+import BackButton from "@/components/dashboard/BackButton";
 
 async function getIdToken(): Promise<string> {
   const u = getAuth().currentUser;
@@ -367,10 +368,7 @@ function ReglagesPage() {
         </div>
       )}
 
-      <Link href="/dashboard/plus" className="md:hidden inline-flex items-center gap-1.5 mb-4 text-[14px]" style={{ color: "var(--accent)", textDecoration: "none" }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6"/></svg>
-        Plus
-      </Link>
+      <div className="md:hidden mb-4"><BackButton href="/dashboard/plus" /></div>
       <h1 className="text-[34px] font-bold tracking-[-1px] mb-6" style={{ color: "var(--fg)" }}>{sectionTitle}</h1>
 
       {/* ── 1. Établissement ───────────────────────────────────────────────── */}

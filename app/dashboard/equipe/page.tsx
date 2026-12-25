@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { useRouter } from "next/navigation";
+import BackButton from "@/components/dashboard/BackButton";
 import { getAuth } from "firebase/auth";
 import { haptic } from "@/lib/haptics";
 
@@ -90,14 +91,7 @@ export default function EquipePage() {
     <>
     <CompactHeader title="Gestion équipe" observeRef={titleRef} />
     <div className="px-5 md:px-8 lg:px-10 pb-32 md:pb-10 max-w-xl" style={{ paddingTop: "calc(env(safe-area-inset-top) + 20px)" }}>
-      <button onClick={() => router.back()}
-        className="flex items-center gap-2 mb-6"
-        style={{ background: "none", border: "none", cursor: "pointer", color: "var(--accent)", padding: 0, fontSize: 16, fontWeight: 500 }}>
-        <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <polyline points="15 18 9 12 15 6"/>
-        </svg>
-        Retour
-      </button>
+      <div className="mb-6"><BackButton /></div>
       <h1 ref={titleRef} className="text-[34px] font-bold tracking-[-1px] mb-8" style={{ color: "var(--fg)" }}>Gestion équipe</h1>
 
       <IosCard>
