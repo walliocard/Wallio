@@ -71,7 +71,7 @@ async function loadQRImage(url: string, size: number): Promise<HTMLImageElement 
   try {
     const QRCode = (await import("qrcode")).default;
     const dataUrl = await QRCode.toDataURL(url, {
-      width: size, margin: 2,
+      width: size, margin: 4,
       color: { dark: "#000000", light: "#FFFFFF" },
       errorCorrectionLevel: "H",
     });
@@ -114,6 +114,71 @@ function drawBadgeCentered(
   ctx.drawImage(img, cx - dw / 2, y + (boxH - dh) / 2, dw, dh);
 }
 
+// ── Personnalisation marchand (couleur + logo) ───────────────────────────────
+
+export type PrintOpts = { couleur?: string | null; logoUrl?: string; nom?: string };
+
+function hexToRgbStr(hex: string): string {
+  const h = hex.replace("#", "");
+  return `${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)}`;
+}
+
+// Thème : couleur marchand valide → tout en cette couleur ; sinon → lavande d'origine.
+// Aucune palette recalculée : les vagues réutilisent les MÊMES opacités faibles.
+function theme(couleur?: string | null) {
+  const use = !!couleur && /^#[0-9a-f]{6}$/i.test(couleur);
+  const rgb = use ? hexToRgbStr(couleur as string) : "";
+  return {
+    use,
+    blue:   use ? (couleur as string) : "#4472F5",
+    indigo: use ? (couleur as string) : "#6A5AF9",
+    violet: use ? (couleur as string) : "#8A5CF6",
+    // vagues : 3 couches (opacités d'origine conservées)
+    waves: use
+      ? [{ dy: 0, opa: 0.10, c: rgb }, { dy: 30, opa: 0.08, c: rgb }, { dy: -20, opa: 0.06, c: rgb }]
+      : [{ dy: 0, opa: 0.10, c: "100,140,255" }, { dy: 30, opa: 0.08, c: "130,110,250" }, { dy: -20, opa: 0.06, c: "165,110,245" }],
+    borderRgba: use ? `rgba(${rgb},0.45)` : "rgba(68,114,245,0.45)",
+  };
+}
+
+// Chargement logo avec CORS (requis pour toDataURL). Échec → null → fallback initiale.
+async function loadLogo(src?: string): Promise<HTMLImageElement | null> {
+  if (!src) return null;
+  return new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+// Tuile logo (ou initiale) à gauche du titre. Logo non carré : contain, jamais déformé.
+function drawLogoTile(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, size: number,
+  img: HTMLImageElement | null, nom: string | undefined, accent: string,
+  p: (v: number) => number,
+) {
+  rr(ctx, x, y, size, size, size * 0.24);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = "#FFFFFF"; ctx.fillRect(x, y, size, size);
+  if (img && img.naturalWidth > 0) {
+    const r = img.naturalWidth / img.naturalHeight;
+    let dw = size, dh = size;
+    if (r > 1) dh = size / r; else dw = size * r;
+    ctx.drawImage(img, x + (size - dw) / 2, y + (size - dh) / 2, dw, dh);
+  } else {
+    ctx.fillStyle = accent;
+    ctx.font = `600 ${p(52)}px -apple-system, 'Helvetica Neue', Arial, sans-serif`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText((nom?.[0] || "W").toUpperCase(), x + size / 2, y + size / 2 + p(2));
+  }
+  ctx.restore();
+  rr(ctx, x, y, size, size, size * 0.24);
+  ctx.strokeStyle = "rgba(0,0,0,0.08)"; ctx.lineWidth = p(1.5); ctx.stroke();
+}
+
 // ── NFC + QR (A5 paysage) ────────────────────────────────────────────────────
 
 export async function drawPrintCard(
@@ -122,6 +187,7 @@ export async function drawPrintCard(
   scale = 1,
   lang: CardLang = "fr",
   inscription = false,
+  opts: PrintOpts = {},
 ) {
   const W = PRINT_W * scale;
   const H = PRINT_H * scale;
@@ -132,9 +198,11 @@ export async function drawPrintCard(
 
   const T    = TEXTS[lang] ?? TEXTS.fr;
   const font  = `-apple-system, 'Helvetica Neue', Arial, sans-serif`;
-  const blue  = "#4472F5";
-  const indigo = "#6A5AF9";
-  const violet = "#8A5CF6";
+  const th = theme(opts.couleur);
+  const blue  = th.blue;
+  const indigo = th.indigo;
+  const violet = th.violet;
+  const logoImg = await loadLogo(opts.logoUrl);
 
   // 1. Background
   ctx.fillStyle = "#F0F0F5";
@@ -154,11 +222,7 @@ export async function drawPrintCard(
 
   // Vagues (fond bas de carte)
   const CARD_BOTTOM = 50 + CARD_H; // 1007
-  const waves = [
-    { dy: 0,   opa: 0.10, c: "100,140,255" },
-    { dy: 30,  opa: 0.08, c: "130,110,250" },
-    { dy: -20, opa: 0.06, c: "165,110,245" },
-  ];
+  const waves = th.waves;
   waves.forEach(({ dy, opa, c }) => {
     const y0 = p(700 + dy);
     ctx.beginPath();
@@ -171,12 +235,21 @@ export async function drawPrintCard(
     ctx.fillStyle = `rgba(${c},${opa})`; ctx.fill();
   });
 
-  // Titre
+  // Titre (+ logo marchand à gauche si contexte marchand)
   ctx.font = `600 ${p(64)}px ${font}`;
   ctx.textBaseline = "top"; ctx.textAlign = "left";
   const w1 = ctx.measureText(T.title1).width;
   const w2 = ctx.measureText(T.title2).width;
-  const titleStartX = p(750) - (w1 + w2) / 2;
+  const hasBrand = !!(opts.logoUrl || opts.nom);
+  const logoSize = p(104), logoGap = p(28);
+  const groupW = (w1 + w2) + (hasBrand ? logoSize + logoGap : 0);
+  const groupX = p(750) - groupW / 2;
+  if (hasBrand) {
+    drawLogoTile(ctx, groupX, p(112), logoSize, logoImg, opts.nom, indigo, p);
+  }
+  const titleStartX = hasBrand ? groupX + logoSize + logoGap : groupX;
+  ctx.font = `600 ${p(64)}px ${font}`;
+  ctx.textBaseline = "top"; ctx.textAlign = "left";
   ctx.fillStyle = "#15171A";
   ctx.fillText(T.title1, titleStartX, p(120));
   const gTitle = ctx.createLinearGradient(titleStartX + w1, 0, titleStartX + w1 + w2, 0);
@@ -194,7 +267,7 @@ export async function drawPrintCard(
   rr(ctx, p(120), p(295), p(570), p(340), p(36));
   ctx.fillStyle = "#FFFFFF"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  ctx.strokeStyle = "rgba(68,114,245,0.45)"; ctx.lineWidth = p(1.5); ctx.stroke();
+  ctx.strokeStyle = th.borderRgba; ctx.lineWidth = p(1.5); ctx.stroke();
 
   // Cercle NFC (Liquid Glass)
   const ncx = p(290), ncy = p(465);
@@ -236,7 +309,7 @@ export async function drawPrintCard(
   rr(ctx, p(810), p(295), p(570), p(340), p(36));
   ctx.fillStyle = "#FFFFFF"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  ctx.strokeStyle = "rgba(68,114,245,0.45)"; ctx.lineWidth = p(1.5); ctx.stroke();
+  ctx.strokeStyle = th.borderRgba; ctx.lineWidth = p(1.5); ctx.stroke();
 
   const qrSize = Math.round(p(260));
   const qrImg  = await loadQRImage(qrUrl, qrSize);
@@ -314,6 +387,7 @@ export async function drawPrintCardQROnly(
   scale = 1,
   lang: CardLang = "fr",
   inscription = false,
+  opts: PrintOpts = {},
 ) {
   const W = QR_W * scale;
   const H = QR_H * scale;
@@ -324,9 +398,11 @@ export async function drawPrintCardQROnly(
 
   const T     = TEXTS[lang] ?? TEXTS.fr;
   const font  = `-apple-system, 'Helvetica Neue', Arial, sans-serif`;
-  const blue  = "#4472F5";
-  const indigo = "#6A5AF9";
-  const violet = "#8A5CF6";
+  const th = theme(opts.couleur);
+  const blue  = th.blue;
+  const indigo = th.indigo;
+  const violet = th.violet;
+  const logoImg = await loadLogo(opts.logoUrl);
 
   const CARD_H = QR_H - 100; // 957
 
@@ -347,11 +423,7 @@ export async function drawPrintCardQROnly(
   const CARD_BOTTOM = 50 + CARD_H;
 
   // Vagues
-  const waves = [
-    { dy: 0,   opa: 0.10, c: "100,140,255" },
-    { dy: 35,  opa: 0.08, c: "130,110,250" },
-    { dy: -25, opa: 0.06, c: "165,110,245" },
-  ];
+  const waves = th.waves.map((w, i) => ({ ...w, dy: [0, 35, -25][i] }));
   waves.forEach(({ dy, opa, c }) => {
     const y0 = p(700 + dy);
     ctx.beginPath();
@@ -362,13 +434,17 @@ export async function drawPrintCardQROnly(
     ctx.fillStyle = `rgba(${c},${opa})`; ctx.fill();
   });
 
-  // Titre — fix double-draw : on dessine title1 (noir) puis title2 (dégradé) directement
+  // Titre (+ logo marchand à gauche si contexte marchand)
   ctx.font = `600 ${p(62)}px ${font}`;
   ctx.textBaseline = "top"; ctx.textAlign = "left";
-  const fullW = ctx.measureText(T.title1 + T.title2).width;
   const t1W   = ctx.measureText(T.title1).width;
   const t2W   = ctx.measureText(T.title2).width;
-  const startX = p(750) - fullW / 2;
+  const hasBrand = !!(opts.logoUrl || opts.nom);
+  const logoSize = p(96), logoGap = p(26);
+  const grpW = (t1W + t2W) + (hasBrand ? logoSize + logoGap : 0);
+  const grpX = p(750) - grpW / 2;
+  if (hasBrand) drawLogoTile(ctx, grpX, p(82), logoSize, logoImg, opts.nom, indigo, p);
+  const startX = hasBrand ? grpX + logoSize + logoGap : grpX;
   ctx.fillStyle = "#15171A";
   ctx.fillText(T.title1, startX, p(90));
   const gTitle = ctx.createLinearGradient(startX + t1W, 0, startX + t1W + t2W, 0);
@@ -407,7 +483,7 @@ export async function drawPrintCardQROnly(
     rr(ctx, blkLeft, blockY, blkW, blockH, p(36));
     ctx.fillStyle = "#FFFFFF"; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "rgba(68,114,245,0.45)"; ctx.lineWidth = p(1.5); ctx.stroke();
+    ctx.strokeStyle = th.borderRgba; ctx.lineWidth = p(1.5); ctx.stroke();
 
     if (qrImg) ctx.drawImage(qrImg, qrLeft, blockY + qrPad, qrSz, qrSz);
 
@@ -487,7 +563,7 @@ export async function drawPrintCardQROnly(
     rr(ctx, p(100), blockY, p(1300), blockH, p(36));
     ctx.fillStyle = "#FFFFFF"; ctx.fill();
     ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-    ctx.strokeStyle = "rgba(68,114,245,0.45)"; ctx.lineWidth = p(1.5); ctx.stroke();
+    ctx.strokeStyle = th.borderRgba; ctx.lineWidth = p(1.5); ctx.stroke();
 
     if (qrImg) ctx.drawImage(qrImg, p(150), blockY + qrPad, qrSz, qrSz);
 
@@ -546,6 +622,7 @@ export async function drawPrintCardNFCOnly(
   canvas: HTMLCanvasElement,
   scale = 1,
   lang: CardLang = "fr",
+  opts: PrintOpts = {},
 ) {
   const W = PRINT_W * scale;
   const H = PRINT_H * scale;
@@ -556,9 +633,11 @@ export async function drawPrintCardNFCOnly(
 
   const T      = TEXTS[lang] ?? TEXTS.fr;
   const font   = `-apple-system, 'Helvetica Neue', Arial, sans-serif`;
-  const blue   = "#4472F5";
-  const indigo = "#6A5AF9";
-  const violet = "#8A5CF6";
+  const th = theme(opts.couleur);
+  const blue   = th.blue;
+  const indigo = th.indigo;
+  const violet = th.violet;
+  const logoImg = await loadLogo(opts.logoUrl);
 
   const CARD_H = PRINT_H - 100;
 
@@ -575,11 +654,7 @@ export async function drawPrintCardNFCOnly(
   ctx.clip();
 
   const CARD_BOTTOM = 50 + CARD_H;
-  const waves = [
-    { dy: 0,   opa: 0.10, c: "100,140,255" },
-    { dy: 35,  opa: 0.08, c: "130,110,250" },
-    { dy: -25, opa: 0.06, c: "165,110,245" },
-  ];
+  const waves = th.waves.map((w, i) => ({ ...w, dy: [0, 35, -25][i] }));
   waves.forEach(({ dy, opa, c }) => {
     const y0 = p(700 + dy);
     ctx.beginPath();
@@ -590,13 +665,17 @@ export async function drawPrintCardNFCOnly(
     ctx.fillStyle = `rgba(${c},${opa})`; ctx.fill();
   });
 
-  // Titre
+  // Titre (+ logo marchand à gauche si contexte marchand)
   ctx.font = `600 ${p(62)}px ${font}`;
   ctx.textBaseline = "top"; ctx.textAlign = "left";
-  const fullW = ctx.measureText(T.title1 + T.title2).width;
   const t1W   = ctx.measureText(T.title1).width;
   const t2W   = ctx.measureText(T.title2).width;
-  const startX = p(750) - fullW / 2;
+  const hasBrand = !!(opts.logoUrl || opts.nom);
+  const logoSize = p(96), logoGap = p(26);
+  const grpW = (t1W + t2W) + (hasBrand ? logoSize + logoGap : 0);
+  const grpX = p(750) - grpW / 2;
+  if (hasBrand) drawLogoTile(ctx, grpX, p(82), logoSize, logoImg, opts.nom, indigo, p);
+  const startX = hasBrand ? grpX + logoSize + logoGap : grpX;
   ctx.fillStyle = "#15171A";
   ctx.fillText(T.title1, startX, p(90));
   const gTitle = ctx.createLinearGradient(startX + t1W, 0, startX + t1W + t2W, 0);
@@ -619,7 +698,7 @@ export async function drawPrintCardNFCOnly(
   rr(ctx, p(100), blockY, p(1300), blockH, p(36));
   ctx.fillStyle = "#FFFFFF"; ctx.fill();
   ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-  ctx.strokeStyle = "rgba(68,114,245,0.45)"; ctx.lineWidth = p(1.5); ctx.stroke();
+  ctx.strokeStyle = th.borderRgba; ctx.lineWidth = p(1.5); ctx.stroke();
 
   // Cercle NFC Liquid Glass
   ctx.save();

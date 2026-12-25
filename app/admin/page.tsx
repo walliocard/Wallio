@@ -15,6 +15,7 @@ type Marchand = {
   id: string; nom: string; email: string; actif: boolean;
   date_inscription?: { seconds: number }; nfc_id?: string;
   logo_url?: string; couleur_principale?: string; couleur_secondaire?: string;
+  comptoir_couleur?: "lavande" | "marchand";
   is_test?: boolean;
   abonnement_statut?: "actif" | "en_attente" | "suspendu";
   abonnement_type?: AboType;
@@ -442,6 +443,23 @@ export default function AdminPage() {
     }
   }
 
+  // Options de personnalisation carte comptoir (admin only).
+  // Logo + nom toujours ; couleur marchand seulement si le réglage = "marchand" (défaut = lavande).
+  function comptoirOpts(m: Marchand) {
+    return {
+      couleur: m.comptoir_couleur === "marchand" ? (m.couleur_principale || null) : null,
+      logoUrl: m.logo_url,
+      nom: m.nom,
+    };
+  }
+  async function setComptoirCouleur(m: Marchand, mode: "lavande" | "marchand") {
+    const updated = { ...m, comptoir_couleur: mode };
+    setMarchands(prev => prev.map(x => x.id === m.id ? updated : x));
+    if (selected?.id === m.id) setSelected(updated);
+    try { await adminPatch(m.id, { comptoir_couleur: mode }); }
+    catch { setMarchands(prev => prev.map(x => x.id === m.id ? m : x)); if (selected?.id === m.id) setSelected(m); }
+  }
+
   async function telechargerCarte(m: Marchand) {
     if (!m.nfc_id) return;
     setDownloadingCard(true);
@@ -449,7 +467,7 @@ export default function AdminPage() {
     const canvas = document.createElement("canvas");
     const lang = ((m as Record<string, unknown>).langue as "fr" | "ro" | "es") || "fr";
     const scale = cardFormat === "A6" ? 2.1 : 3;
-    await drawPrintCard(canvas, `https://app.walliocard.com/nfc/${m.nfc_id}`, scale, lang);
+    await drawPrintCard(canvas, `https://app.walliocard.com/nfc/${m.nfc_id}`, scale, lang, false, comptoirOpts(m));
     const fn = `wallio-carte-${cardFormat.toLowerCase()}-${slugify(m.nom || m.id)}.png`;
     triggerDownload(win, canvas.toDataURL("image/png"), fn);
     setDownloadingCard(false);
@@ -461,7 +479,7 @@ export default function AdminPage() {
     const lang = ((m as Record<string, unknown>).langue as "fr" | "ro" | "es") || "fr";
     const url = m.nfc_id ? `https://app.walliocard.com/nfc/${m.nfc_id}` : "https://app.walliocard.com";
     const scale = cardFormat === "A6" ? 2.1 : 3;
-    await drawPrintCardQROnly(canvas, url, scale, lang);
+    await drawPrintCardQROnly(canvas, url, scale, lang, false, comptoirOpts(m));
     const fn = `wallio-qr-${cardFormat.toLowerCase()}-${slugify(m.nom || m.id)}.png`;
     triggerDownload(win, canvas.toDataURL("image/png"), fn);
     setDownloadingQR(false);
@@ -472,7 +490,7 @@ export default function AdminPage() {
     const canvas = document.createElement("canvas");
     const lang = ((m as Record<string, unknown>).langue as "fr" | "ro" | "es") || "fr";
     const scale = cardFormat === "A6" ? 2.1 : 3;
-    await drawPrintCardNFCOnly(canvas, scale, lang);
+    await drawPrintCardNFCOnly(canvas, scale, lang, comptoirOpts(m));
     const fn = `wallio-nfc-${cardFormat.toLowerCase()}-${slugify(m.nom || m.id)}.png`;
     triggerDownload(win, canvas.toDataURL("image/png"), fn);
     setDownloadingNFC(false);
@@ -484,7 +502,7 @@ export default function AdminPage() {
     const canvas = document.createElement("canvas");
     const lang = ((m as Record<string, unknown>).langue as "fr" | "ro" | "es") || "fr";
     const scale = cardFormat === "A6" ? 2.1 : 3;
-    await drawPrintCard(canvas, `https://app.walliocard.com/cartes/${m.nfc_id}`, scale, lang, true);
+    await drawPrintCard(canvas, `https://app.walliocard.com/cartes/${m.nfc_id}`, scale, lang, true, comptoirOpts(m));
     const fn = `wallio-carte-inscription-${cardFormat.toLowerCase()}-${slugify(m.nom || m.id)}.png`;
     triggerDownload(win, canvas.toDataURL("image/png"), fn);
     setDownloadingIns(false);
@@ -495,7 +513,7 @@ export default function AdminPage() {
     const win = iosWin();
     const canvas = document.createElement("canvas");
     const lang = ((m as Record<string, unknown>).langue as "fr" | "ro" | "es") || "fr";
-    await drawPrintCardQROnly(canvas, `https://app.walliocard.com/cartes/${m.nfc_id}`, 2.1, lang, true);
+    await drawPrintCardQROnly(canvas, `https://app.walliocard.com/cartes/${m.nfc_id}`, 2.1, lang, true, comptoirOpts(m));
     const fn = `wallio-qr-inscription-a6-${slugify(m.nom || m.id)}.png`;
     triggerDownload(win, canvas.toDataURL("image/png"), fn);
     setDownloadingIns(false);
@@ -1469,6 +1487,19 @@ export default function AdminPage() {
               </div>
 
               <SLabel>Carte comptoir imprimable</SLabel>
+              {/* Couleur de la carte comptoir (admin only) — défaut lavande */}
+              <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+                {([["lavande", "Lavande"], ["marchand", "Couleur marchand"]] as const).map(([v, label]) => {
+                  const active = (selected.comptoir_couleur === "marchand" ? "marchand" : "lavande") === v;
+                  return (
+                    <button key={v} onClick={() => setComptoirCouleur(selected, v)}
+                      style={{ flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 12, fontWeight: 600, border: `1px solid ${active ? T.btnBg : T.border}`, background: active ? T.btnBg : "transparent", color: active ? T.btnFg : T.sec, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
+                      {v === "marchand" && <span style={{ width: 11, height: 11, borderRadius: "50%", background: selected.couleur_principale || "#8A5CF6", border: "1px solid rgba(0,0,0,0.15)" }} />}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
               <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                 {(["A5", "A6"] as const).map(f => (
                   <button key={f} onClick={() => setCardFormat(f)}
