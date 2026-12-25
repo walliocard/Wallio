@@ -7,7 +7,7 @@ import { db } from "@/lib/firebase";
 import {
   getClientByWalletId, getMarchandById,
   ajouterTampon, validerRecompense, setTampons, checkEtRecompenseParrain,
-  formatTemps, formatTempsDepuis,
+  formatTemps,
   type Client, type Marchand, type TamponResult,
 } from "@/lib/loyalty";
 import { useAuth } from "@/lib/auth-context";
@@ -29,7 +29,10 @@ function avatarColor(initials: string) {
   return AVATAR_PALETTES[code % AVATAR_PALETTES.length];
 }
 
-import { formatPhone, formatName } from "@/lib/format";
+import { formatPhone, formatName, formatDerniereVisite, formatDateCourt, formatAnniversaire } from "@/lib/format";
+import { Passage, type Mouvement } from "@/components/dashboard/Passage";
+
+const tsToIso = (ts?: { seconds: number } | null): string | null => ts ? new Date(ts.seconds * 1000).toISOString() : null;
 
 function anniversaireInfo(dob: string | undefined): { label: string; isToday: boolean } {
   if (!dob) return { label: "—", isToday: false };
@@ -49,45 +52,7 @@ function anniversaireInfo(dob: string | undefined): { label: string; isToday: bo
   return { label: `${monthLabel} · dans ${days} jour${days > 1 ? "s" : ""}`, isToday: false };
 }
 
-function formatVisiteDate(iso: string | null): string {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  const today = new Date();
-  const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1);
-  const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  if (d.toDateString() === today.toDateString()) return `Aujourd'hui à ${time}`;
-  if (d.toDateString() === yesterday.toDateString()) return `Hier à ${time}`;
-  return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) + ` à ${time}`;
-}
-
 const cap = (s: string) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
-
-interface VisiteEntry {
-  id: string;
-  created_at: string | null;
-  type: string;
-  added_by: string;
-  tampons_apres: number;
-  recompense: boolean;
-}
-
-function VisiteBadge({ type }: { type: string }) {
-  const styles: Record<string, { bg: string; color: string; label: string }> = {
-    manuel_equipe:  { bg: "rgba(255,159,10,0.12)",  color: "#FF9F0A", label: "Manuel" },
-    qr_equipe:      { bg: "rgba(0,122,255,0.10)",   color: "#007AFF", label: "QR" },
-    qr_gerant:      { bg: "rgba(139,92,246,0.10)",  color: "#8B5CF6", label: "QR" },
-    nfc_client:     { bg: "rgba(0,199,190,0.10)",   color: "#00C7BE", label: "NFC" },
-    auto_validation:{ bg: "rgba(52,199,89,0.10)",   color: "#34C759", label: "Auto" },
-    anti_doublon:      { bg: "rgba(255,59,48,0.10)",   color: "#FF3B30", label: "Refusé" },
-    correction_gerant: { bg: "rgba(255,149,0,0.10)",   color: "#FF9500", label: "Correction" },
-  };
-  const s = styles[type] ?? { bg: "rgba(142,142,147,0.10)", color: "#8E8E93", label: "—" };
-  return (
-    <span style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 6, background: s.bg, color: s.color, flexShrink: 0 }}>
-      {s.label}
-    </span>
-  );
-}
 
 export default function ClientQrPage({ params }: { params: Promise<{ walletId: string }> }) {
   const { walletId } = use(params);
@@ -109,7 +74,7 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
   const [correctionValue, setCorrectionValue] = useState(0);
   const [correctionSaving, setCorrectionSaving] = useState(false);
   const [correctionSaved, setCorrectionSaved] = useState(false);
-  const [recentVisits, setRecentVisits] = useState<VisiteEntry[]>([]);
+  const [recentVisits, setRecentVisits] = useState<Mouvement[]>([]);
   const [totalVisites, setTotalVisites] = useState(0);
   const [totalRecompenses, setTotalRecompenses] = useState(0);
 
@@ -135,20 +100,22 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
         where("client_id", "==", client.id)
       )
     ).then(snap => {
-      const all: VisiteEntry[] = snap.docs
+      const all: Mouvement[] = snap.docs
         .filter(d => !String(d.data().type || "").startsWith("choix_"))
         .map(d => ({
           id: d.id,
           created_at: d.data().created_at?.toDate?.()?.toISOString() || null,
           type: d.data().type,
           added_by: d.data().added_by,
+          delta: d.data().delta ?? undefined,
+          objectif: d.data().objectif ?? undefined,
           tampons_apres: d.data().tampons_apres,
           recompense: d.data().recompense || false,
         }))
         .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""));
       setTotalVisites(all.filter(e => e.type !== "anti_doublon" && e.type !== "auto_validation").length);
       setTotalRecompenses(all.filter(e => e.recompense).length);
-      setRecentVisits(all.filter(e => e.type !== "anti_doublon").slice(0, 5));
+      setRecentVisits(all.filter(e => e.type !== "anti_doublon").slice(0, 3));
     }).catch(() => {});
   }, [client?.id, user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -443,27 +410,24 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
           {[
             {
               label: "Dernière visite",
-              value: formatTempsDepuis(client.derniere_visite),
+              value: client.derniere_visite ? formatDerniereVisite(tsToIso(client.derniere_visite)) : "jamais",
               highlight: !client.derniere_visite,
             },
             {
               label: "Client depuis",
-              value: client.date_inscription
-                ? new Date((client.date_inscription as { seconds: number }).seconds * 1000)
-                    .toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" })
-                : "—",
+              value: client.date_inscription ? formatDateCourt(tsToIso(client.date_inscription as { seconds: number })) : "—",
             },
-            {
+            ...(client.date_naissance ? [{
               label: "Anniversaire",
-              value: annivInfo.label,
+              value: formatAnniversaire(client.date_naissance),
               isToday: annivInfo.isToday,
-            },
+            }] : []),
             {
-              label: "Visites au total",
+              label: "Visites",
               value: String(totalVisites || "—"),
             },
             {
-              label: "Récompenses",
+              label: "Récompenses remises",
               value: String(totalRecompenses || "—"),
             },
           ].map((row, i, arr) => (
@@ -656,27 +620,35 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
           </div>
         )}
 
-        {/* Réinitialiser choix */}
+        {/* Récompense choisie (mode flex, choix fait) */}
         {modeRecompense === "flex" && client.choix_fait && (
-          <div className="mb-4 px-1">
-            <p className="text-[12px]" style={{ color: "var(--fg-tertiary)" }}>
-              Choix enregistré : <strong>{client.choix_fait === "petit" ? (m?.nom_recompense_petit as string) || "Petite" : (m?.nom_recompense_grand as string) || "Grande"}</strong>
+          <div className="mb-4 px-1 flex items-center justify-between gap-3">
+            <p className="text-[13px]" style={{ color: "var(--fg-secondary)" }}>
+              Récompense choisie : <strong style={{ color: "var(--fg)" }}>{formatName(client.choix_fait === "petit" ? (m?.nom_recompense_petit as string) || "Petite" : (m?.nom_recompense_grand as string) || "Grande")}</strong>
             </p>
             <button onClick={handleReinitialiserChoix} disabled={reinitialisantChoix}
-              className="text-[12px] font-medium mt-1"
-              style={{ color: "#FF9F0A", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
-              {reinitialisantChoix ? "…" : "Réinitialiser le choix"}
+              className="text-[13px] font-medium flex-none"
+              style={{ color: "#1F63DB", background: "none", border: "none", padding: 0, cursor: "pointer" }}>
+              {reinitialisantChoix ? "…" : "Réinitialiser"}
             </button>
           </div>
         )}
 
         {/* CTA principal */}
         {client.recompense_en_attente ? (
-          <button onClick={handleValiderRecompense} disabled={validationEnCours}
-            className="w-full py-4 rounded-2xl text-[16px] font-semibold text-white mb-4"
-            style={{ background: "#34C759", boxShadow: "0 4px 18px rgba(52,199,89,0.35)" }}>
-            {validationEnCours ? "Validation…" : "Valider la récompense"}
-          </button>
+          <>
+            <button onClick={handleValiderRecompense} disabled={validationEnCours}
+              className="w-full py-4 rounded-2xl text-[16px] font-semibold text-white mb-2.5"
+              style={{ background: "#34C759", boxShadow: "0 4px 18px rgba(52,199,89,0.35)" }}>
+              {validationEnCours ? "Validation…" : "Valider la récompense"}
+            </button>
+            <button
+              onClick={() => { setCorrectionValue(client.tampons); setShowCorrectionSheet(true); }}
+              className="w-full py-4 rounded-2xl text-[16px] font-semibold mb-5"
+              style={{ background: "#FFF", color: "#1D1D1F", border: "1px solid rgba(0,0,0,0.08)" }}>
+              Modifier les tampons
+            </button>
+          </>
         ) : !client.choix_en_attente ? (
           <button
             onClick={() => { setCorrectionValue(client.tampons); setShowCorrectionSheet(true); }}
@@ -686,23 +658,16 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
           </button>
         ) : null}
 
-        {/* Dernières visites */}
+        {/* Activité récente — même composant de passage que l'historique */}
         {recentVisits.length > 0 && (
           <div className="rounded-2xl overflow-hidden mb-3" style={{ background: "var(--glass-bg)", border: "1px solid var(--border)" }}>
-            <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: "1px solid var(--border)" }}>
-              <p className="text-[13px] font-semibold" style={{ color: "var(--fg)" }}>Dernières visites</p>
-              <Link href={`/dashboard/client/${client.id}`} className="text-[12px]" style={{ color: "var(--accent)" }}>Voir tout</Link>
+            <div className="flex items-center justify-between px-4" style={{ height: 46, borderBottom: "1px solid #E5E5EA" }}>
+              <p className="text-[16px] font-semibold" style={{ color: "#1D1D1F" }}>Activité récente</p>
+              <Link href={`/dashboard/client/${client.id}`} className="text-[15px] font-medium" style={{ color: "#1F63DB" }}>Voir tout</Link>
             </div>
             {recentVisits.map((v, i) => (
-              <div key={v.id} className="flex items-center gap-3 px-5 py-3"
-                style={{ borderBottom: i < recentVisits.length - 1 ? "1px solid var(--border)" : "none" }}>
-                <div className="flex-1 min-w-0">
-                  <p className="text-[13px]" style={{ color: "var(--fg)" }}>{formatVisiteDate(v.created_at)}</p>
-                  {v.added_by && v.added_by !== "Client" && (
-                    <p className="text-[11px] mt-0.5" style={{ color: "var(--fg-tertiary)" }}>{v.added_by}</p>
-                  )}
-                </div>
-                <VisiteBadge type={v.type} />
+              <div key={v.id} style={{ borderTop: i > 0 ? "1px solid #E5E5EA" : "none" }}>
+                <Passage m={v} objectifFallback={objectif} />
               </div>
             ))}
           </div>
