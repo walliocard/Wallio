@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { getAuth } from "firebase/auth";
 import { formatName } from "@/lib/format";
@@ -10,6 +11,7 @@ type FilterType = "tout" | "qr_gerant" | "qr_equipe" | "manuel_equipe" | "nfc_cl
 
 interface Entry {
   id: string;
+  client_id: string | null;
   client_prenom: string;
   client_nom: string;
   tampons_apres: number;
@@ -139,6 +141,7 @@ function exportCSV(entries: Entry[], nom: string) {
 }
 
 export default function HistoriquePage() {
+  const router = useRouter();
   const { user, marchand } = useAuth();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
@@ -290,9 +293,9 @@ export default function HistoriquePage() {
                     return (
                       <div key={e.id} style={{ borderBottom: i < dayEntries.length - 1 ? "1px solid var(--border)" : "none", background: "var(--glass-bg)" }}>
                         <button
-                          onClick={hasGroup ? () => toggleExpand(e.id) : undefined}
-                          className={`w-full flex items-center gap-3 px-4 py-3 text-left ${hasGroup ? "active:opacity-70" : ""}`}
-                          style={{ background: "none", border: "none", cursor: hasGroup ? "pointer" : "default", WebkitTapHighlightColor: hasGroup ? undefined : "transparent" }}>
+                          onClick={e.client_id ? () => router.push(`/dashboard/client/${e.client_id}`) : (hasGroup ? () => toggleExpand(e.id) : undefined)}
+                          className={`w-full flex items-center gap-3 px-4 py-3 text-left ${(e.client_id || hasGroup) ? "active:opacity-70" : ""}`}
+                          style={{ background: "none", border: "none", cursor: (e.client_id || hasGroup) ? "pointer" : "default", WebkitTapHighlightColor: (e.client_id || hasGroup) ? undefined : "transparent" }}>
                           {/* Source icon */}
                           <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0"
                             style={{ background: tc.bg }}>
@@ -325,10 +328,16 @@ export default function HistoriquePage() {
                                 : e.tampons_apres}
                             </span>
                             {hasGroup && (
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--fg-tertiary)" strokeWidth="2" strokeLinecap="round"
-                                style={{ transform: isExpanded ? "rotate(180deg)" : undefined, transition: "transform 0.2s" }}>
-                                <polyline points="6 9 12 15 18 9"/>
-                              </svg>
+                              <span
+                                role="button"
+                                onClick={ev => { ev.stopPropagation(); toggleExpand(e.id); }}
+                                className="w-6 h-6 -mr-1 flex items-center justify-center rounded-lg active:opacity-60"
+                                style={{ cursor: "pointer" }}>
+                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--fg-tertiary)" strokeWidth="2" strokeLinecap="round"
+                                  style={{ transform: isExpanded ? "rotate(180deg)" : undefined, transition: "transform 0.2s" }}>
+                                  <polyline points="6 9 12 15 18 9"/>
+                                </svg>
+                              </span>
                             )}
                           </div>
                         </button>

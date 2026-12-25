@@ -689,7 +689,7 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
           <div className="rounded-2xl overflow-hidden mb-3" style={{ background: "var(--glass-bg)", border: "1px solid var(--border)" }}>
             <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: "1px solid var(--border)" }}>
               <p className="text-[13px] font-semibold" style={{ color: "var(--fg)" }}>Dernières visites</p>
-              <Link href="/dashboard/historique" className="text-[12px]" style={{ color: "var(--accent)" }}>Voir tout</Link>
+              <Link href={`/dashboard/client/${client.id}`} className="text-[12px]" style={{ color: "var(--accent)" }}>Voir tout</Link>
             </div>
             {recentVisits.map((v, i) => (
               <div key={v.id} className="flex items-center gap-3 px-5 py-3"
