@@ -107,11 +107,17 @@ export default function ClientsPage() {
     finally { setStampLoading(null); }
   }
 
-  async function handleRemoveStamp(clientId: string, tampons: number) {
-    if (stampLoading || tampons <= 0) return;
-    setStampLoading(clientId);
+  async function handleRemoveStamp(c: Client) {
+    if (stampLoading || c.tampons <= 0 || !marchand) return;
+    setStampLoading(c.id);
     try {
-      await setTamponsLib(clientId, tampons - 1);
+      await setTamponsLib(c.id, c.tampons - 1, undefined, false, {
+        marchandId: marchand.id,
+        client: { id: c.id, prenom: c.prenom, nom: c.nom },
+        objectif: marchand.objectif_tampons,
+        tamponsAvant: c.tampons,
+        added_by: marchand.nom,
+      });
     } catch { /* silent */ }
     finally { setStampLoading(null); }
   }
@@ -504,7 +510,7 @@ export default function ClientsPage() {
                     style={{ display: "flex", alignItems: "center", gap: 2, background: "#EEF0FF", borderRadius: 12, padding: "2px 2px", flexShrink: 0 }}
                   >
                     <button
-                      onClick={e => { e.preventDefault(); e.stopPropagation(); handleRemoveStamp(client.id, client.tampons); }}
+                      onClick={e => { e.preventDefault(); e.stopPropagation(); handleRemoveStamp(client); }}
                       disabled={stampLoading === client.id || client.tampons <= 0}
                       style={{ width: 30, height: 30, border: "none", background: "transparent", cursor: client.tampons > 0 ? "pointer" : "default", color: "#4B4FD6", fontSize: 20, fontWeight: 300, display: "flex", alignItems: "center", justifyContent: "center", opacity: client.tampons <= 0 ? 0.3 : 1 }}
                     >

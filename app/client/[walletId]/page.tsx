@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { doc, deleteDoc, collection, query, where, getDocs, addDoc, serverTimestamp } from "firebase/firestore";
+import { doc, deleteDoc, collection, query, where, getDocs } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   getClientByWalletId, getMarchandById,
@@ -155,7 +155,7 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
   async function handleAjouterTampon(forceOverride = false) {
     if (!client || !marchand || ajoutEnCours) return;
     setAjoutEnCours(true);
-    const r = await ajouterTampon(client, marchand, forceOverride);
+    const r = await ajouterTampon(client, marchand, forceOverride, { type: "qr_gerant", added_by: marchand.nom });
     setResult(r);
     if (r.type === "ok" || r.type === "recompense" || r.type === "choix_requis") {
       setClient(prev => prev ? {
@@ -207,13 +207,20 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
     const mode = (m.mode_recompense as string) || "cyclique";
     const paliers = (m.paliers as { tampons: number; recompense: string }[]) || [];
     const paliersValides = client.paliers_valides || [];
+    const logCtx = {
+      marchandId: marchand.id,
+      client: { id: client.id, prenom: client.prenom, nom: client.nom },
+      objectif: marchand.objectif_tampons,
+      tamponsAvant: client.tampons,
+      added_by: marchand.nom,
+    };
     const isProgressiveReward = mode === "progressif" && paliers.length > 0 && client.paliers_valides !== undefined;
     if (isProgressiveReward) {
       const palierIndex = result?.type === "recompense" && result.palier_index !== undefined
         ? result.palier_index
         : paliers.findIndex((p, i) => !paliersValides[i] && client.tampons >= p.tampons);
       if (palierIndex !== -1) {
-        await validerRecompense(client.id, "progressif", palierIndex, paliersValides, paliers.length);
+        await validerRecompense(client.id, "progressif", palierIndex, paliersValides, paliers.length, undefined, undefined, logCtx);
         const nouveauxPV = [...paliersValides];
         nouveauxPV[palierIndex] = true;
         const cycleTermine = nouveauxPV.filter(Boolean).length >= paliers.length;
@@ -224,7 +231,7 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
           ...(cycleTermine ? { tampons: 0 } : {}),
         } : prev);
       } else {
-        await validerRecompense(client.id);
+        await validerRecompense(client.id, undefined, undefined, undefined, undefined, undefined, undefined, logCtx);
         setClient(prev => prev ? { ...prev, tampons: 0, recompense_en_attente: false } : prev);
       }
     } else if (mode === "flex") {
@@ -234,12 +241,12 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
         ? (m?.palier_intermediaire as number | undefined)
         : marchand?.objectif_tampons;
       if (seuilReset !== undefined && seuilReset !== null) {
-        await validerRecompense(client.id, "flex", undefined, undefined, undefined, client.tampons, seuilReset);
+        await validerRecompense(client.id, "flex", undefined, undefined, undefined, client.tampons, seuilReset, logCtx);
         const nouveauxTampons = Math.max(0, client.tampons - seuilReset);
         setClient(prev => prev ? { ...prev, tampons: nouveauxTampons, recompense_en_attente: false, choix_fait: undefined } : prev);
       }
     } else {
-      await validerRecompense(client.id);
+      await validerRecompense(client.id, undefined, undefined, undefined, undefined, undefined, undefined, logCtx);
       setClient(prev => prev ? { ...prev, tampons: 0, recompense_en_attente: false } : prev);
     }
     const body = JSON.stringify({ walletId: client.wallet_id });
@@ -299,19 +306,14 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
       newPV = paliersDef.map(p => next >= p.tampons);
     }
     const flexClear = modeRecompense === "flex" && !!(client.choix_en_attente || client.choix_fait);
-    await setTampons(client.id, next, newPV, flexClear);
-    // Log dans l'historique — précise gérant ou équipe + qui
-    addDoc(collection(db, "marchands", marchand.id, "historique"), {
-      client_id: client.id,
-      client_prenom: client.prenom,
-      client_nom: client.nom || "",
-      tampons_avant: client.tampons,
-      tampons_apres: next,
-      recompense: false,
-      type: "correction_gerant",
+    // setTampons journalise la ligne « correction_gerant » dans la même transaction
+    await setTampons(client.id, next, newPV, flexClear, {
+      marchandId: marchand.id,
+      client: { id: client.id, prenom: client.prenom, nom: client.nom },
+      objectif: marchand.objectif_tampons,
+      tamponsAvant: client.tampons,
       added_by: marchand.nom,
-      created_at: serverTimestamp(),
-    }).catch(() => {});
+    });
     setClient(prev => prev ? {
       ...prev,
       tampons: next,

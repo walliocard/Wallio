@@ -9,9 +9,14 @@ service cloud.firestore {
     match /marchands/{marchandId}/historique/{docId} {
       // Lecture : marchand authentifié uniquement
       allow read: if request.auth != null && request.auth.uid == marchandId;
-      // Création : flux NFC client (non authentifié) — champs et types restreints
+      // Création : soit le marchand authentifié sur SON compte (fiche client :
+      // ajout, correction, validation de récompense) ; soit le flux NFC client
+      // (non authentifié) restreint aux types sûrs.
       allow create: if request.resource.data.keys().hasAll(['client_id', 'client_prenom', 'type', 'created_at'])
-        && request.resource.data.type in ['nfc_client', 'anti_doublon', 'auto_validation'];
+        && (
+          (request.auth != null && request.auth.uid == marchandId)
+          || request.resource.data.type in ['nfc_client', 'anti_doublon', 'auto_validation']
+        );
     }
     match /marchands/{marchandId}/membres/{membreId} {
       // Lecture : marchand authentifié uniquement (dashboard patron)

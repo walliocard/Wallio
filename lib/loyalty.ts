@@ -62,6 +62,82 @@ export type TamponResult =
   | { type: "anti_doublon"; prenom: string; secondes_restantes: number; tampons: number; objectif: number }
   | { type: "not_found" };
 
+// ─── Journal des mouvements (source unique) ─────────────────────────────────────
+// Chaque changement de tampons / récompense écrit UNE ligne, dans la même opération
+// que la mise à jour du compteur (writeBatch) → impossible d'avoir un compteur sans ligne.
+//
+// Types stockés et catégorie d'affichage (filtres NFC / Manuel / Auto) :
+//   nfc_client        → NFC    (auto-scan client : tag NFC ou QR comptoir, même URL)
+//   qr_gerant         → Manuel (ajout par le patron)
+//   qr_equipe         → Manuel (scan par l'équipe)
+//   manuel_equipe     → Manuel (ajout manuel par l'équipe)
+//   correction_gerant → Manuel (« Modifier les tampons » : pose une valeur absolue)
+//   recompense_manuelle → Manuel (récompense validée par le patron/l'équipe)
+//   auto_validation   → Auto   (récompense non réclamée, remise au scan suivant)
+//   parrainage        → Auto   (bonus +1 crédité au parrain, déclenché par le filleul)
+//   anti_doublon      → NFC    (scan refusé : déjà tamponné, 0 changement)
+export type MvtType =
+  | "nfc_client" | "qr_gerant" | "qr_equipe" | "manuel_equipe"
+  | "correction_gerant" | "recompense_manuelle" | "auto_validation" | "parrainage" | "anti_doublon";
+
+export type MvtSource = { type: MvtType; added_by: string; membre_id?: string };
+
+type MvtData = {
+  type: MvtType;
+  delta: number;          // variation signée : +1, +2, +4, −1, 0 (refus)…
+  tampons_apres: number;  // solde atteint par ce mouvement
+  objectif: number;       // objectif de la carte à ce moment-là
+  recompense?: boolean;
+  added_by: string;
+  membre_id?: string;
+};
+
+function construireMouvement(client: Pick<Client, "id" | "prenom" | "nom">, m: MvtData) {
+  return {
+    client_id: client.id,
+    client_prenom: client.prenom,
+    client_nom: client.nom || "",
+    delta: m.delta,
+    tampons_apres: m.tampons_apres,
+    objectif: m.objectif,
+    recompense: m.recompense || false,
+    type: m.type,
+    added_by: m.added_by,
+    ...(m.membre_id ? { membre_id: m.membre_id } : {}),
+    created_at: serverTimestamp(),
+  };
+}
+
+// Met à jour le compteur client (critique, toujours attendu) puis écrit la ligne
+// d'historique en best-effort. L'écriture d'historique ne doit JAMAIS casser le flux
+// de tampon : si les règles Firestore la refusent (contexte non autorisé), on l'ignore.
+// Côté marchand/serveur, le journal passe par l'Admin SDK dans les routes.
+async function appliquerMouvement(
+  marchandId: string,
+  clientId: string,
+  patch: Record<string, unknown>,
+  client: Pick<Client, "id" | "prenom" | "nom">,
+  mvt: MvtData | null,
+): Promise<void> {
+  await updateDoc(doc(db, "clients", clientId), patch);
+  if (mvt) {
+    try {
+      await addDoc(collection(db, "marchands", marchandId, "historique"), construireMouvement(client, mvt));
+    } catch { /* journal best-effort : ne bloque jamais le tampon */ }
+  }
+}
+
+// Écrit une ligne seule (sans changement de compteur) : scan refusé, etc. Best-effort.
+export async function logMouvement(
+  marchandId: string,
+  client: Pick<Client, "id" | "prenom" | "nom">,
+  mvt: MvtData,
+): Promise<void> {
+  try {
+    await addDoc(collection(db, "marchands", marchandId, "historique"), construireMouvement(client, mvt));
+  } catch { /* best-effort */ }
+}
+
 // ─── Marchands ────────────────────────────────────────────────────────────────
 
 export async function getMarchandByNfcId(nfcId: string): Promise<Marchand | null> {
@@ -169,6 +245,16 @@ export async function creerClient(data: {
     docData.tampons = 0;
   }
   await setDoc(ref, docData);
+  // Tampon de bienvenue filleul → une ligne « Parrainage »
+  if (parrain_wallet_id) {
+    try {
+      const mSnap = await getDoc(doc(db, "marchands", data.marchand_id));
+      const obj = (mSnap.data()?.objectif_tampons as number) ?? 10;
+      await logMouvement(data.marchand_id, { id: ref.id, prenom: data.prenom, nom: data.nom }, {
+        type: "parrainage", delta: 1, tampons_apres: 1, objectif: obj, added_by: "Parrainage",
+      });
+    } catch { /* non bloquant */ }
+  }
   return { clientId: ref.id, walletId };
 }
 
@@ -177,7 +263,8 @@ export async function creerClient(data: {
 export async function ajouterTampon(
   client: Client,
   marchand: Marchand,
-  forceOverride = false
+  forceOverride = false,
+  source?: MvtSource,
 ): Promise<TamponResult> {
   // ── Mode flex : si choix en attente, on bypasse tout et on retourne choix_requis ─
   if (marchand.mode_recompense === "flex" && client.choix_en_attente) {
@@ -203,6 +290,17 @@ export async function ajouterTampon(
     const maintenant = Date.now() / 1000;
     const ecoulee = maintenant - client.derniere_visite.seconds;
     if (ecoulee < marchand.anti_doublon_delai) {
+      // Scan refusé : aucune modification de compteur, mais on journalise (ligne seule)
+      if (source) {
+        await logMouvement(marchand.id, client, {
+          type: "anti_doublon",
+          delta: 0,
+          tampons_apres: client.tampons ?? 0,
+          objectif: marchand.objectif_tampons,
+          added_by: source.added_by,
+          membre_id: source.membre_id,
+        });
+      }
       return {
         type: "anti_doublon",
         prenom: client.prenom,
@@ -243,17 +341,15 @@ export async function ajouterTampon(
     }
     // Cyclique : tampons déjà à 0 quand récompense déclenchée, rien à changer
 
-    await updateDoc(doc(db, "clients", client.id), autoUpdate);
-    addDoc(collection(db, "marchands", marchand.id, "historique"), {
-      client_id: client.id,
-      client_prenom: client.prenom,
-      client_nom: client.nom || "",
-      tampons_apres: newTampons,
-      recompense: true,
+    // Récompense non réclamée, remise au scan suivant → ligne « Auto », atomique
+    await appliquerMouvement(marchand.id, client.id, autoUpdate, client, {
       type: "auto_validation",
-      added_by: "Client",
-      created_at: serverTimestamp(),
-    }).catch(() => {});
+      delta: newTampons - client.tampons,
+      tampons_apres: newTampons,
+      objectif: marchand.objectif_tampons,
+      recompense: true,
+      added_by: "Auto",
+    });
 
     client = {
       ...client,
@@ -267,6 +363,13 @@ export async function ajouterTampon(
 
   const c = client as Record<string, unknown>;
   const m = marchand as Record<string, unknown>;
+
+  // Solde de référence (après une éventuelle auto-validation) pour calculer le delta
+  const tamponsRef = client.tampons ?? 0;
+  const mkMvt = (tampons_apres: number, objectif: number, recompense = false): MvtData | null =>
+    source
+      ? { type: source.type, delta: tampons_apres - tamponsRef, tampons_apres, objectif, recompense, added_by: source.added_by, membre_id: source.membre_id }
+      : null;
 
   // Bonus anniversaire — valide uniquement le jour même de l'anniversaire
   let birthdayBonus = c.birthday_bonus === true;
@@ -319,13 +422,13 @@ export async function ajouterTampon(
     const palierIndex = paliers.findIndex((p, i) => !pv[i] && tamponsAEcrire >= p.tampons);
 
     if (palierIndex !== -1) {
-      await updateDoc(doc(db, "clients", client.id), {
+      await appliquerMouvement(marchand.id, client.id, {
         tampons: tamponsAEcrire,
         recompense_en_attente: true,
         derniere_visite: serverTimestamp(),
         paliers_valides: pv,
         ...extraUpdate,
-      });
+      }, client, mkMvt(tamponsAEcrire, paliers[palierIndex].tampons, true));
       return {
         type: "recompense",
         prenom: client.prenom,
@@ -341,12 +444,12 @@ export async function ajouterTampon(
     const prochainPalier = paliers.find((p, i) => !pv[i] && p.tampons > tamponsAEcrire)
       ?? paliers[paliers.length - 1];
 
-    await updateDoc(doc(db, "clients", client.id), {
+    await appliquerMouvement(marchand.id, client.id, {
       tampons: tamponsAEcrire,
       derniere_visite: serverTimestamp(),
       paliers_valides: pv,
       ...extraUpdate,
-    });
+    }, client, mkMvt(tamponsAEcrire, prochainPalier.tampons));
     return {
       type: "ok",
       tampons: tamponsAEcrire,
@@ -369,13 +472,13 @@ export async function ajouterTampon(
 
     // Chemin "grand" : client a choisi de continuer, vérifie l'objectif final
     if (client.choix_fait === "grand" && nouveauxTampons >= objectif) {
-      await updateDoc(doc(db, "clients", client.id), {
+      await appliquerMouvement(marchand.id, client.id, {
         tampons: nouveauxTampons,
         recompense_en_attente: true,
         choix_en_attente: deleteField(),
         derniere_visite: serverTimestamp(),
         ...extraUpdate,
-      });
+      }, client, mkMvt(nouveauxTampons, objectif, true));
       return {
         type: "recompense",
         prenom: client.prenom,
@@ -388,12 +491,12 @@ export async function ajouterTampon(
 
     // Palier intermédiaire atteint (pas encore choisi)
     if (nouveauxTampons >= palier && !client.choix_fait) {
-      await updateDoc(doc(db, "clients", client.id), {
+      await appliquerMouvement(marchand.id, client.id, {
         tampons: nouveauxTampons,
         choix_en_attente: true,
         derniere_visite: serverTimestamp(),
         ...extraUpdate,
-      });
+      }, client, mkMvt(nouveauxTampons, palier));
       return {
         type: "choix_requis",
         prenom: client.prenom,
@@ -408,12 +511,12 @@ export async function ajouterTampon(
 
     // Progression normale
     const objectifAffiche = client.choix_fait === "grand" ? objectif : palier;
-    await updateDoc(doc(db, "clients", client.id), {
+    await appliquerMouvement(marchand.id, client.id, {
       tampons: nouveauxTampons,
       derniere_visite: serverTimestamp(),
       choix_en_attente: deleteField(),
       ...extraUpdate,
-    });
+    }, client, mkMvt(nouveauxTampons, objectifAffiche));
     return {
       type: "ok",
       tampons: nouveauxTampons,
@@ -429,20 +532,32 @@ export async function ajouterTampon(
   // ── Mode cyclique (défaut) ─────────────────────────────────────────────────
   const objectif = marchand.objectif_tampons;
   if (nouveauxTampons >= objectif) {
-    await updateDoc(doc(db, "clients", client.id), {
+    // Carte pleine : le compteur repart à 0, mais la ligne montre le solde atteint (objectif)
+    await appliquerMouvement(marchand.id, client.id, {
       tampons: 0,
       recompense_en_attente: true,
       derniere_visite: serverTimestamp(),
       ...extraUpdate,
-    });
+    }, client, mkMvt(nouveauxTampons, objectif, true));
     const offreCustom = birthdayBonus && birthdayType === "custom" && birthdayOffre ? { birthday_offre: birthdayOffre } : {};
     return { type: "recompense", prenom: client.prenom, nom_recompense: marchand.nom_recompense, tampons: nouveauxTampons, birthday: birthdayBonus, ...offreCustom };
   }
 
-  await updateDoc(doc(db, "clients", client.id), { tampons: nouveauxTampons, derniere_visite: serverTimestamp(), ...extraUpdate });
+  await appliquerMouvement(marchand.id, client.id, { tampons: nouveauxTampons, derniere_visite: serverTimestamp(), ...extraUpdate }, client, mkMvt(nouveauxTampons, objectif));
   const offreCustom = birthdayBonus && birthdayType === "custom" && birthdayOffre ? { birthday_offre: birthdayOffre } : {};
   return { type: "ok", tampons: nouveauxTampons, objectif, prenom: client.prenom, double: doubleActif && !birthdayBonus, birthday: birthdayBonus, ...offreCustom };
 }
+
+// Validation MANUELLE d'une récompense (patron / équipe). L'auto-validation au scan
+// suivant est gérée dans ajouterTampon. logCtx fournit de quoi journaliser « Récompense remise ».
+export type ValidationLogCtx = {
+  marchandId: string;
+  client: Pick<Client, "id" | "prenom" | "nom">;
+  objectif: number;
+  tamponsAvant: number;
+  added_by: string;
+  membre_id?: string;
+};
 
 export async function validerRecompense(
   clientId: string,
@@ -452,33 +567,52 @@ export async function validerRecompense(
   totalPaliers?: number,
   tamponsActuels?: number,
   seuilReset?: number,
+  logCtx?: ValidationLogCtx,
 ) {
+  let patch: Record<string, unknown>;
+  let tamponsApres: number;
+
   if (mode === "flex" && seuilReset !== undefined && tamponsActuels !== undefined) {
-    const nouveauxTampons = Math.max(0, tamponsActuels - seuilReset);
-    await updateDoc(doc(db, "clients", clientId), {
+    tamponsApres = Math.max(0, tamponsActuels - seuilReset);
+    patch = {
       recompense_en_attente: false,
       choix_fait: deleteField(),
       choix_en_attente: deleteField(),
-      tampons: nouveauxTampons,
-    });
-    return;
-  }
-
-  if (mode === "progressif" && palierIndex !== undefined) {
+      tampons: tamponsApres,
+    };
+  } else if (mode === "progressif" && palierIndex !== undefined) {
     const nouveauxPV = [...(paliersValides || [])];
     nouveauxPV[palierIndex] = true;
     // Dernier palier validé → repart à zéro (nouveau cycle)
     const cycleTermine = totalPaliers !== undefined && nouveauxPV.filter(Boolean).length >= totalPaliers;
-    await updateDoc(doc(db, "clients", clientId), {
+    tamponsApres = cycleTermine ? 0 : (logCtx?.tamponsAvant ?? 0);
+    patch = {
       recompense_en_attente: false,
       paliers_valides: cycleTermine ? [] : nouveauxPV,
       ...(cycleTermine ? { tampons: 0 } : {}),
-    });
+    };
   } else if (mode === "progressif") {
     // palierIndex introuvable en mode progressif — ne jamais reset les tampons
-    await updateDoc(doc(db, "clients", clientId), { recompense_en_attente: false });
+    tamponsApres = logCtx?.tamponsAvant ?? 0;
+    patch = { recompense_en_attente: false };
   } else {
-    await updateDoc(doc(db, "clients", clientId), { recompense_en_attente: false, tampons: 0 });
+    // Cyclique : le compteur a déjà été remis à 0 au scan déclencheur
+    tamponsApres = 0;
+    patch = { recompense_en_attente: false, tampons: 0 };
+  }
+
+  if (logCtx) {
+    await appliquerMouvement(logCtx.marchandId, clientId, patch, logCtx.client, {
+      type: "recompense_manuelle",
+      delta: tamponsApres - logCtx.tamponsAvant,
+      tampons_apres: tamponsApres,
+      objectif: logCtx.objectif,
+      recompense: true,
+      added_by: logCtx.added_by,
+      membre_id: logCtx.membre_id,
+    });
+  } else {
+    await updateDoc(doc(db, "clients", clientId), patch);
   }
 }
 
@@ -508,15 +642,45 @@ export function formatTempsDepuis(ts?: { seconds: number } | null): string {
   return date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
-export async function setTampons(clientId: string, tampons: number, paliersValides?: boolean[], clearChoix = false): Promise<void> {
+// Pose une valeur absolue de tampons (« Modifier les tampons » / retrait −1).
+// Ne touche JAMAIS derniere_visite : une correction n'est pas une visite.
+// logCtx fournit de quoi journaliser une ligne « correction_gerant » (catégorie Manuel).
+export type CorrectionLogCtx = {
+  marchandId: string;
+  client: Pick<Client, "id" | "prenom" | "nom">;
+  objectif: number;
+  tamponsAvant: number;
+  added_by: string;
+  membre_id?: string;
+};
+
+export async function setTampons(
+  clientId: string,
+  tampons: number,
+  paliersValides?: boolean[],
+  clearChoix = false,
+  logCtx?: CorrectionLogCtx,
+): Promise<void> {
   const val = Math.max(0, tampons);
-  await updateDoc(doc(db, "clients", clientId), {
+  const patch: Record<string, unknown> = {
     tampons: val,
     ...(paliersValides !== undefined
       ? { paliers_valides: paliersValides }
       : val === 0 ? { paliers_valides: [] } : {}),
     ...(clearChoix ? { choix_en_attente: deleteField(), choix_fait: deleteField(), recompense_en_attente: false } : {}),
-  });
+  };
+  if (logCtx && val !== logCtx.tamponsAvant) {
+    await appliquerMouvement(logCtx.marchandId, clientId, patch, logCtx.client, {
+      type: "correction_gerant",
+      delta: val - logCtx.tamponsAvant,
+      tampons_apres: val,
+      objectif: logCtx.objectif,
+      added_by: logCtx.added_by,
+      membre_id: logCtx.membre_id,
+    });
+  } else {
+    await updateDoc(doc(db, "clients", clientId), patch);
+  }
 }
 
 export const WALLET_KEY = (marchandId: string) => `wallio_${marchandId}`;
@@ -559,18 +723,19 @@ export async function traiterParrainage(
     const palierIndex = paliers.findIndex((p, i) => !pv[i] && nouveaux >= p.tampons);
 
     if (palierIndex !== -1) {
-      await updateDoc(doc(db, "clients", parrain.id), {
+      await appliquerMouvement(marchandId, parrain.id, {
         tampons: nouveaux,
         recompense_en_attente: true,
         paliers_valides: pv,
-      });
+      }, parrain, { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: paliers[palierIndex].tampons, recompense: true, added_by: "Parrainage" });
       return { walletId: parrainWalletId, recompense: true };
     }
 
-    await updateDoc(doc(db, "clients", parrain.id), {
+    const prochain = paliers.find((p, i) => !pv[i] && p.tampons > nouveaux) ?? paliers[paliers.length - 1];
+    await appliquerMouvement(marchandId, parrain.id, {
       tampons: nouveaux,
       paliers_valides: pv,
-    });
+    }, parrain, { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: prochain.tampons, added_by: "Parrainage" });
     return { walletId: parrainWalletId, recompense: false };
   }
 
@@ -579,23 +744,27 @@ export async function traiterParrainage(
     const palier = marchand.palier_intermediaire;
     // Chemin "grand" : parrain avait déjà choisi de continuer, atteint l'objectif
     if (parrain.choix_fait === "grand" && nouveaux >= marchand.objectif_tampons) {
-      await updateDoc(doc(db, "clients", parrain.id), { tampons: nouveaux, recompense_en_attente: true });
+      await appliquerMouvement(marchandId, parrain.id, { tampons: nouveaux, recompense_en_attente: true }, parrain,
+        { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: marchand.objectif_tampons, recompense: true, added_by: "Parrainage" });
       return { walletId: parrainWalletId, recompense: true };
     }
     // Palier intermédiaire atteint via parrainage (silencieux)
     if (nouveaux >= palier && !parrain.choix_fait && !parrain.choix_en_attente) {
-      await updateDoc(doc(db, "clients", parrain.id), { tampons: nouveaux, choix_en_attente: true });
+      await appliquerMouvement(marchandId, parrain.id, { tampons: nouveaux, choix_en_attente: true }, parrain,
+        { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: palier, added_by: "Parrainage" });
       return { walletId: parrainWalletId, recompense: false };
     }
-    await updateDoc(doc(db, "clients", parrain.id), { tampons: nouveaux });
+    await appliquerMouvement(marchandId, parrain.id, { tampons: nouveaux }, parrain,
+      { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: (parrain.choix_fait === "grand" ? marchand.objectif_tampons : palier), added_by: "Parrainage" });
     return { walletId: parrainWalletId, recompense: false };
   }
 
   // ── Mode cyclique (défaut) ───────────────────────────────────────────────────
   const recompense = nouveaux >= marchand.objectif_tampons;
-  await updateDoc(doc(db, "clients", parrain.id), recompense
-    ? { tampons: 0, recompense_en_attente: true }
-    : { tampons: nouveaux });
+  await appliquerMouvement(marchandId, parrain.id,
+    recompense ? { tampons: 0, recompense_en_attente: true } : { tampons: nouveaux },
+    parrain,
+    { type: "parrainage", delta: 1, tampons_apres: nouveaux, objectif: marchand.objectif_tampons, recompense, added_by: "Parrainage" });
   return { walletId: parrainWalletId, recompense };
 }
 

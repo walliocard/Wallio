@@ -28,6 +28,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
         const data = d.data();
         return {
           id: d.id,
+          delta: data.delta ?? undefined,
+          objectif: data.objectif ?? undefined,
           tampons_apres: data.tampons_apres,
           tampons_avant: data.tampons_avant ?? undefined,
           recompense: data.recompense || false,

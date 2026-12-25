@@ -8,11 +8,15 @@ export async function POST(req: Request) {
     const bearerToken = req.headers.get("authorization")?.replace("Bearer ", "") || "";
 
     let marchandId: string | null = null;
+    let addedBy = "";
+    let membreId: string | undefined;
 
     if (equipeToken) {
       const session = await verifierTokenEquipe(equipeToken);
       if (!session) return Response.json({ error: "Non autorisé" }, { status: 401 });
       marchandId = session.marchand_id;
+      addedBy = session.prenom;
+      membreId = session.membre_id;
     } else if (bearerToken) {
       const { getAuth } = await import("firebase-admin/auth");
       const decoded = await getAuth().verifyIdToken(bearerToken);
@@ -70,6 +74,26 @@ export async function POST(req: Request) {
     } else {
       nouveauxTampons = 0;
     }
+
+    // Journal « Récompense remise » via Admin SDK (route non authentifiée côté client).
+    // Relecture du solde réel après validation (exact même au dernier palier progressif).
+    const { Timestamp: TS } = await import("firebase-admin/firestore");
+    const tamponsAvant = (clientData.tampons as number) ?? 0;
+    const apres = ((await adminDb().collection("clients").doc(clientId).get()).data()?.tampons as number) ?? nouveauxTampons;
+    adminDb().collection("marchands").doc(marchandId).collection("historique").add({
+      client_id: clientId,
+      client_prenom: (clientData.prenom as string) || "",
+      client_nom: (clientData.nom as string) || "",
+      delta: apres - tamponsAvant,
+      tampons_apres: apres,
+      objectif: (marchandData.objectif_tampons as number) ?? 10,
+      recompense: true,
+      type: "recompense_manuelle",
+      added_by: addedBy || (marchandData.nom as string) || "Patron",
+      ...(membreId ? { membre_id: membreId } : {}),
+      created_at: TS.now(),
+    }).catch(() => {});
+
     return Response.json({ ok: true, nouveauxTampons });
   } catch (e) {
     return Response.json({ error: String(e) }, { status: 500 });

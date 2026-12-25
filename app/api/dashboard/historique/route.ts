@@ -20,6 +20,8 @@ export async function GET(req: Request) {
         return {
           id: d.id,
           client_id: data.client_id || null,
+          delta: data.delta ?? undefined,
+          objectif: data.objectif ?? undefined,
           client_prenom: data.client_prenom,
           client_nom: data.client_nom,
           tampons_apres: data.tampons_apres,

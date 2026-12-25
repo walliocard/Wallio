@@ -18,9 +18,11 @@ export async function POST(req: Request) {
     const client = await getClientByWalletId(walletId, marchandId);
     if (!client) return Response.json({ type: "not_found" });
 
+    // Route serveur non authentifiée → journal via Admin SDK (bypass règles).
+    // ajouterTampon gère seul l'auto-validation ; le reste est loggé ici.
+    const tamponsAvant = client.tampons ?? 0;
     const result = await ajouterTampon(client, marchand, forceOverride === true);
 
-    // choix_requis en bypass (choix_en_attente déjà true) = aucun tampon ajouté → pas d'historique
     const choixBypass = result.type === "choix_requis" && !!client.choix_en_attente;
     if ((result.type === "ok" || result.type === "recompense" || result.type === "choix_requis") && !choixBypass) {
       const body = JSON.stringify({ walletId: client.wallet_id });
@@ -30,11 +32,14 @@ export async function POST(req: Request) {
       fetch(`${base}/api/google-wallet/push-update`, opts).catch(() => {});
 
       const { Timestamp: TS } = await import("firebase-admin/firestore");
+      const apres = ((result as Record<string, unknown>).tampons as number) ?? tamponsAvant;
       adminDb().collection("marchands").doc(marchandId).collection("historique").add({
         client_id: client.id,
         client_prenom: client.prenom,
         client_nom: client.nom || "",
-        tampons_apres: (result as Record<string, unknown>).tampons ?? client.tampons,
+        delta: apres - tamponsAvant,
+        tampons_apres: apres,
+        objectif: ((result as Record<string, unknown>).objectif as number) ?? marchand.objectif_tampons,
         recompense: result.type === "recompense",
         type: "qr_gerant",
         added_by: marchand.nom,
@@ -45,14 +50,9 @@ export async function POST(req: Request) {
     if (result.type === "anti_doublon") {
       const { Timestamp: TS2 } = await import("firebase-admin/firestore");
       adminDb().collection("marchands").doc(marchandId).collection("historique").add({
-        client_id: client.id,
-        client_prenom: client.prenom,
-        client_nom: client.nom || "",
-        tampons_apres: client.tampons,
-        recompense: false,
-        type: "anti_doublon",
-        added_by: marchand.nom,
-        created_at: TS2.now(),
+        client_id: client.id, client_prenom: client.prenom, client_nom: client.nom || "",
+        delta: 0, tampons_apres: client.tampons, objectif: marchand.objectif_tampons,
+        recompense: false, type: "anti_doublon", added_by: marchand.nom, created_at: TS2.now(),
       }).catch(() => {});
     }
 

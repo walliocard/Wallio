@@ -45,14 +45,17 @@ export async function POST(req: Request) {
       if (dvf && (Date.now() / 1000 - dvf.seconds) < periodeSecondes) {
         adminDb().collection("marchands").doc(session.marchand_id).collection("historique").add({
           client_id: client.id, client_prenom: client.prenom, client_nom: client.nom || "",
-          tampons_apres: client.tampons, recompense: false,
-          type: "anti_doublon", added_by: session.prenom, created_at: Timestamp.now(),
+          delta: 0, tampons_apres: client.tampons, objectif: marchand.objectif_tampons,
+          recompense: false, type: "anti_doublon", added_by: session.prenom,
+          membre_id: session.membre_id, created_at: Timestamp.now(),
         }).catch(() => {});
         return Response.json({ type: "anti_doublon_limite", prenom: client.prenom, secondes_restantes: Math.ceil(periodeSecondes - (Date.now() / 1000 - dvf.seconds)) });
       }
       await adminDb().collection("clients").doc(client.id).update({ derniere_visite_force: Timestamp.now() });
     }
 
+    // Route serveur non authentifiée → journal via Admin SDK (bypass règles).
+    const tamponsAvant = client.tampons ?? 0;
     const result = await ajouterTampon(client, marchand, forceVisite === true);
 
     const choixBypass = result.type === "choix_requis" && !!client.choix_en_attente;
@@ -62,12 +65,14 @@ export async function POST(req: Request) {
       fetch(`${process.env.NEXT_PUBLIC_APP_URL || "https://app.walliocard.com"}/api/apple-wallet/push-update`, opts).catch(() => {});
       fetch(`${process.env.NEXT_PUBLIC_APP_URL || "https://app.walliocard.com"}/api/google-wallet/push-update`, opts).catch(() => {});
 
-      // Historique (fire-and-forget)
+      const apres = ((result as Record<string, unknown>).tampons as number) ?? tamponsAvant;
       adminDb().collection("marchands").doc(session.marchand_id).collection("historique").add({
         client_id: client.id,
         client_prenom: client.prenom,
         client_nom: client.nom || "",
-        tampons_apres: (result as Record<string,unknown>).tampons ?? client.tampons,
+        delta: apres - tamponsAvant,
+        tampons_apres: apres,
+        objectif: ((result as Record<string, unknown>).objectif as number) ?? marchand.objectif_tampons,
         recompense: result.type === "recompense",
         type: manual ? "manuel_equipe" : "qr_equipe",
         added_by: session.prenom,
@@ -111,8 +116,9 @@ export async function POST(req: Request) {
     if (result.type === "anti_doublon") {
       adminDb().collection("marchands").doc(session.marchand_id).collection("historique").add({
         client_id: client.id, client_prenom: client.prenom, client_nom: client.nom || "",
-        tampons_apres: client.tampons, recompense: false,
-        type: "anti_doublon", added_by: session.prenom, created_at: Timestamp.now(),
+        delta: 0, tampons_apres: client.tampons, objectif: marchand.objectif_tampons,
+        recompense: false, type: "anti_doublon", added_by: session.prenom,
+        membre_id: session.membre_id, created_at: Timestamp.now(),
       }).catch(() => {});
     }
 
