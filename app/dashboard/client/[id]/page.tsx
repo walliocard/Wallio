@@ -2,6 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
 import { useAuth } from "@/lib/auth-context";
 import { getAuth } from "firebase/auth";
 import { formatName } from "@/lib/format";
@@ -163,7 +164,7 @@ export default function ClientHistoriquePage({ params }: { params: Promise<{ id:
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--fg-secondary)" strokeWidth="2" strokeLinecap="round"><path d="M15 18l-6-6 6-6"/></svg>
         </button>
         <h1 className="flex-1 text-[22px] font-bold tracking-[-0.5px] truncate" style={{ color: "var(--fg)" }}>{nomComplet || "Client"}</h1>
-        {entries.length > 0 && (
+        {entries.length > 0 && !Capacitor.isNativePlatform() && (
           <button onClick={() => exportCSV(entries, client?.prenom || "client")}
             className="w-9 h-9 rounded-xl flex items-center justify-center"
             style={{ background: "var(--glass-bg)", border: "1px solid var(--border)" }}>

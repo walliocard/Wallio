@@ -3,6 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Capacitor } from "@capacitor/core";
 import { useAuth } from "@/lib/auth-context";
 import { getAuth } from "firebase/auth";
 import { formatName } from "@/lib/format";
@@ -212,7 +213,8 @@ export default function HistoriquePage() {
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
           {filterLabel}
         </button>
-        {/* Export */}
+        {/* Export — masqué dans l'app native iOS (téléchargement blob inopérant en WKWebView) */}
+        {!Capacitor.isNativePlatform() && (
         <div className="relative">
           <button onClick={() => setShowExportMenu(v => !v)}
             className="w-9 h-9 rounded-xl flex items-center justify-center"
@@ -238,6 +240,7 @@ export default function HistoriquePage() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Liste */}
