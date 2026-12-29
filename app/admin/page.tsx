@@ -1075,7 +1075,7 @@ export default function AdminPage() {
 
   const reel = (m: Marchand) => !m.is_test;
   const actifs = marchands.filter(m => m.actif && reel(m)).length;
-  const aboActifs = marchands.filter(m => m.abonnement_statut === "actif" && reel(m)).length;
+  const aboActifs = marchands.filter(m => m.abonnement_statut === "actif" && reel(m) && getAboStatus(m.abonnement_fin) !== "expire").length;
   const now = new Date();
   const moisDebut = new Date(now.getFullYear(), now.getMonth(), 1).getTime() / 1000;
   const encaisseCeMois = marchands.filter(reel).reduce((sum, m) =>
