@@ -71,7 +71,7 @@ export async function POST(req: Request) {
       membre_id: session.membre_id,
       created_at: TS2.now(),
     }).catch(() => {});
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, nouveauxTampons: apres2 });
   } catch (e) {
     return Response.json({ error: String(e) }, { status: 500 });
   }

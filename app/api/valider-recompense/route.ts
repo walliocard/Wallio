@@ -72,7 +72,8 @@ export async function POST(req: Request) {
     } else if (mode === "progressif") {
       nouveauxTampons = clientData.tampons as number;
     } else {
-      nouveauxTampons = 0;
+      // Cyclique : le solde (surplus reporté) est inchangé par la validation.
+      nouveauxTampons = (clientData.tampons as number) ?? 0;
     }
 
     // Journal « Récompense remise » via Admin SDK (route non authentifiée côté client).

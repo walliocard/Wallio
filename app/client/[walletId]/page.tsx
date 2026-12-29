@@ -129,6 +129,8 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
         ...prev,
         tampons: r.type === "ok" ? r.tampons
           : r.type === "recompense" && r.palier_index !== undefined ? r.tampons
+          : r.type === "recompense" && (marchand as Record<string, unknown>).mode_recompense !== "flex"
+            ? Math.max(0, r.tampons - (marchand.objectif_tampons || 0)) // cyclique : surplus reporté
           : r.type === "choix_requis" ? r.tampons
           : 0,
         recompense_en_attente: r.type === "recompense" ? true : prev.recompense_en_attente,
@@ -214,7 +216,8 @@ export default function ClientQrPage({ params }: { params: Promise<{ walletId: s
       }
     } else {
       await validerRecompense(client.id, undefined, undefined, undefined, undefined, undefined, undefined, logCtx);
-      setClient(prev => prev ? { ...prev, tampons: 0, recompense_en_attente: false } : prev);
+      // Cyclique : le surplus reporté est déjà dans le solde — la validation ne le remet pas à 0.
+      setClient(prev => prev ? { ...prev, recompense_en_attente: false } : prev);
     }
     const body = JSON.stringify({ walletId: client.wallet_id });
     const opts = { method: "POST", headers: { "Content-Type": "application/json" }, body };

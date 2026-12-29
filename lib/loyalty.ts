@@ -531,9 +531,11 @@ export async function ajouterTampon(
   // ── Mode cyclique (défaut) ─────────────────────────────────────────────────
   const objectif = marchand.objectif_tampons;
   if (nouveauxTampons >= objectif) {
-    // Carte pleine : le compteur repart à 0, mais la ligne montre le solde atteint (objectif)
+    // Carte pleine : on reporte le surplus pour ne pas perdre de tampons gagnés
+    // (ex: 9 + double = 11 avec objectif 10 → repart à 1, pas à 0). La ligne d'historique
+    // montre le solde atteint (objectif) via mkMvt.
     await appliquerMouvement(marchand.id, client.id, {
-      tampons: 0,
+      tampons: nouveauxTampons - objectif,
       recompense_en_attente: true,
       derniere_visite: serverTimestamp(),
       ...extraUpdate,
@@ -595,9 +597,10 @@ export async function validerRecompense(
     tamponsApres = logCtx?.tamponsAvant ?? 0;
     patch = { recompense_en_attente: false };
   } else {
-    // Cyclique : le compteur a déjà été remis à 0 au scan déclencheur
-    tamponsApres = 0;
-    patch = { recompense_en_attente: false, tampons: 0 };
+    // Cyclique : le solde (surplus éventuel reporté) a déjà été posé au scan déclencheur.
+    // La validation marque juste la récompense comme remise, sans toucher aux tampons.
+    tamponsApres = logCtx?.tamponsAvant ?? 0;
+    patch = { recompense_en_attente: false };
   }
 
   if (logCtx) {
