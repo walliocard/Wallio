@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { saveMarchandFields } from "@/lib/save-marchand";
+import { isDoubleTamponsActif } from "@/lib/loyalty";
 import { useLang } from "@/lib/lang-context";
 import { db } from "@/lib/firebase";
 import { collection, getDocs, query, where } from "firebase/firestore";
@@ -258,7 +259,7 @@ function ReglagesPage() {
     ((m?.notif_message as string) || `${t.settings_notif_msg_default} ${marchand?.nom || "nous"}, ${t.settings_notif_msg_default2}`)
   );
   const doubleFin = m.double_tampons_fin as string | undefined;
-  const [doubleTamponsActif, setDoubleTamponsActif] = useState<boolean>(doubleFin ? new Date(doubleFin) > new Date() : false);
+  const [doubleTamponsActif, setDoubleTamponsActif] = useState<boolean>(isDoubleTamponsActif(doubleFin));
   const [doubleTamponsFin, setDoubleTamponsFin] = useState<string>(doubleFin ?? new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10));
   const [parrainageActif, setParrainageActif] = useState<boolean>(!!(m?.parrainage_actif));
   const [langue, setLangue] = useState<"fr" | "ro" | "es">((m?.langue as "fr" | "ro" | "es") || "fr");

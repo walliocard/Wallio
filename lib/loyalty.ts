@@ -385,9 +385,8 @@ export async function ajouterTampon(
   const birthdayType = (annivRaw?.type as string | undefined) ?? "double";
   const birthdayOffre = (annivRaw?.offre as string | undefined) ?? "";
 
-  // Double tampons : actif si marchand.double_tampons_fin est dans le futur
-  const doubleFin = m.double_tampons_fin as string | undefined;
-  const doubleActif = doubleFin ? new Date(doubleFin) > new Date() : false;
+  // Double tampons : actif jusqu'à la FIN de la journée double_tampons_fin (incluse)
+  const doubleActif = isDoubleTamponsActif(m.double_tampons_fin as string | undefined);
   // Double tampon anniversaire uniquement si type = "double" (pas si offre custom)
   const birthdayDouble = birthdayBonus && birthdayType === "double";
   const increment = (doubleActif || birthdayDouble) ? 2 : 1;
@@ -617,6 +616,14 @@ export async function validerRecompense(
 }
 
 // ─── Utils ────────────────────────────────────────────────────────────────────
+
+// Double tampons actif : la date "AAAA-MM-JJ" est traitée comme la FIN de journée
+// INCLUSE (évite que « jusqu'au 29 » coupe dès le 29 à 00:00 UTC, un jour trop tôt).
+// Source unique utilisée par le crédit (ajouterTampon) ET l'UI (dashboard, réglages).
+export function isDoubleTamponsActif(fin?: string | null): boolean {
+  if (!fin) return false;
+  return new Date(`${fin}T23:59:59`) > new Date();
+}
 
 export function formatTemps(secondes: number): string {
   if (secondes < 3600) return `${Math.ceil(secondes / 60)} min`;

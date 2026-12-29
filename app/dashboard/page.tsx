@@ -11,6 +11,7 @@ import { useLang } from "@/lib/lang-context";
 import CompactHeader from "@/components/dashboard/CompactHeader";
 import { SmokeCard } from "@/components/dashboard/SmokeCard";
 import { formatName } from "@/lib/format";
+import { isDoubleTamponsActif } from "@/lib/loyalty";
 
 // Retourne "2026-11-18" pour un timestamp dans un fuseau donné
 const getDateStr = (ts: number, tz: string) =>
@@ -410,7 +411,7 @@ export default function AccueilPage() {
 
   const m = marchand as Record<string, unknown>;
   const doubleFin = m.double_tampons_fin as string | undefined;
-  const doubleActif = doubleFin ? new Date(doubleFin) > new Date() : false;
+  const doubleActif = isDoubleTamponsActif(doubleFin);
 
   const rewardName = (() => {
     const paliers = (m?.paliers as { tampons: number; recompense: string }[]) || [];
