@@ -67,6 +67,19 @@ async function loadImg(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+// Recolore une image monochrome (ex: icône NFC) à la couleur du thème via source-in.
+// En thème par défaut, color = #4472F5 (= couleur d'origine du SVG) → aucun changement visuel.
+function tintImage(img: HTMLImageElement, color: string, size: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const cx = c.getContext("2d")!;
+  cx.drawImage(img, 0, 0, size, size);
+  cx.globalCompositeOperation = "source-in";
+  cx.fillStyle = color;
+  cx.fillRect(0, 0, size, size);
+  return c;
+}
+
 async function loadQRImage(url: string, size: number): Promise<HTMLImageElement | null> {
   try {
     const QRCode = (await import("qrcode")).default;
@@ -292,7 +305,7 @@ export async function drawPrintCard(
   ctx.strokeStyle = rimGrad; ctx.lineWidth = p(1.5); ctx.stroke();
 
   const nfcImg = await loadImg("/nfc-icon.svg");
-  if (nfcImg) ctx.drawImage(nfcImg, p(222), p(398), p(136), p(136));
+  if (nfcImg) ctx.drawImage(tintImage(nfcImg, blue, p(136)), p(222), p(398), p(136), p(136));
 
   // Texte NFC
   ctx.textAlign = "left"; ctx.textBaseline = "top";
@@ -722,7 +735,7 @@ export async function drawPrintCardNFCOnly(
   ctx.strokeStyle = rimGrad; ctx.lineWidth = p(1.5); ctx.stroke();
 
   const nfcImg = await loadImg("/nfc-icon.svg");
-  if (nfcImg) ctx.drawImage(nfcImg, ncx - p(68), ncy - p(68), p(136), p(136));
+  if (nfcImg) ctx.drawImage(tintImage(nfcImg, blue, p(136)), ncx - p(68), ncy - p(68), p(136), p(136));
 
   // Texte NFC
   const titleF  = p(56);
