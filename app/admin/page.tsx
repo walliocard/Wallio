@@ -1044,7 +1044,10 @@ export default function AdminPage() {
   const SLabel = ({ children }: { children: React.ReactNode }) => (
     <p style={{ fontSize: 11, fontWeight: 600, color: T.tert, textTransform: "uppercase", letterSpacing: "0.07em", marginBottom: 6, marginTop: 22 }}>{children}</p>
   );
-  const Badge = ({ statut }: { statut?: string }) => {
+  const Badge = ({ statut, fin }: { statut?: string; fin?: number }) => {
+    // Un abonnement "actif" mais dont la date de fin est passée = paiement expiré → ne plus afficher "Payé".
+    const expired = statut === "actif" && getAboStatus(fin) === "expire";
+    if (expired) return <span style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 6, background: "rgba(255,59,48,0.12)", color: "#C0392B" }}>Expiré</span>;
     const paid = statut === "actif";
     return <span style={{ fontSize: 11, fontWeight: 600, padding: "3px 8px", borderRadius: 6, background: paid ? T.paidBg : T.waitBg, color: paid ? T.paidFg : T.waitFg }}>{paid ? "Payé" : "Attente"}</span>;
   };
@@ -1665,7 +1668,7 @@ export default function AdminPage() {
                     <p style={{ fontSize: 12, color: T.sec, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{m.email || "—"}</p>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 4, flexShrink: 0 }}>
-                    <Badge statut={m.abonnement_statut} />
+                    <Badge statut={m.abonnement_statut} fin={m.abonnement_fin} />
                     <span style={{ fontSize: 11, color: m.actif ? T.actifFg : T.inactifFg, fontWeight: 500 }}>{m.actif ? "● Actif" : "● Inactif"}</span>
                   </div>
                   <span style={{ color: T.tert, fontSize: 18, marginLeft: 2 }}>›</span>
@@ -1711,7 +1714,7 @@ export default function AdminPage() {
                           : <span style={{ color: T.tert }}>—</span>}
                       </td>
                       <td style={{ padding: "13px 20px", fontSize: 13, color: T.sec }}>{formatDate(m.date_inscription)}</td>
-                      <td style={{ padding: "13px 20px" }}><Badge statut={m.abonnement_statut} /></td>
+                      <td style={{ padding: "13px 20px" }}><Badge statut={m.abonnement_statut} fin={m.abonnement_fin} /></td>
                       <td style={{ padding: "13px 20px" }}>
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 500, color: m.actif ? T.actifFg : T.inactifFg }}>
                           <span style={{ width: 6, height: 6, borderRadius: "50%", background: m.actif ? T.actifDot : T.inactifDot }} />
