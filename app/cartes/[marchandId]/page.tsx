@@ -99,6 +99,7 @@ export default function CartesPage({ params }: { params: Promise<{ marchandId: s
             prenom: cachedPrenom, nom: cachedNom, telephone: cachedPhone,
             date_naissance: cachedDob || "", marchand_id: marchand.id,
           });
+          fetch("/api/admin/notify-new-client", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prenom: cachedPrenom, nom: cachedNom, marchandNom: marchand.nom }) }).catch(() => {});
           localStorage.setItem(WALLET_KEY(marchandId), newWalletId);
           afficherCarte({ id: clientId, prenom: cachedPrenom, nom: cachedNom, telephone: cachedPhone, date_naissance: cachedDob || "", wallet_id: newWalletId, marchand_id: marchand.id, tampons: 0 }, marchand, true);
           return;
@@ -271,6 +272,7 @@ function InscriptionForm({ marchand, onSuccess, onRecuperation }: {
       const existing = await getClientByTelephone(telephone, marchand.id);
       if (existing) { onSuccess(existing, false); return; }
       const { clientId, walletId } = await creerClient({ prenom, nom, telephone, date_naissance, marchand_id: marchand.id, email: email.trim() || undefined });
+      fetch("/api/admin/notify-new-client", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prenom, nom, marchandNom: marchand.nom }) }).catch(() => {});
       if (email.trim()) {
         fetch("/api/send-welcome-email", {
           method: "POST", headers: { "Content-Type": "application/json" },
