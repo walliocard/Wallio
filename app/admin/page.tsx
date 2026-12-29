@@ -16,7 +16,8 @@ type Marchand = {
   date_inscription?: { seconds: number }; nfc_id?: string;
   logo_url?: string; couleur_principale?: string; couleur_secondaire?: string;
   apple_bg_color?: string | null;
-  comptoir_couleur?: "lavande" | "marchand";
+  comptoir_couleur?: "lavande" | "marchand" | "custom";
+  comptoir_couleur_hex?: string;
   is_test?: boolean;
   abonnement_statut?: "actif" | "en_attente" | "suspendu";
   abonnement_type?: AboType;
@@ -451,16 +452,25 @@ export default function AdminPage() {
   const couleurMarchand = (m: Marchand) => m.apple_bg_color || m.couleur_principale || null;
   function comptoirOpts(m: Marchand) {
     return {
-      couleur: m.comptoir_couleur === "marchand" ? couleurMarchand(m) : null,
+      couleur: m.comptoir_couleur === "marchand" ? couleurMarchand(m)
+        : m.comptoir_couleur === "custom" ? (m.comptoir_couleur_hex || null)
+        : null,
       logoUrl: m.logo_url,
       nom: m.nom,
     };
   }
-  async function setComptoirCouleur(m: Marchand, mode: "lavande" | "marchand") {
+  async function setComptoirCouleur(m: Marchand, mode: "lavande" | "marchand" | "custom") {
     const updated = { ...m, comptoir_couleur: mode };
     setMarchands(prev => prev.map(x => x.id === m.id ? updated : x));
     if (selected?.id === m.id) setSelected(updated);
     try { await adminPatch(m.id, { comptoir_couleur: mode }); }
+    catch { setMarchands(prev => prev.map(x => x.id === m.id ? m : x)); if (selected?.id === m.id) setSelected(m); }
+  }
+  async function setComptoirHex(m: Marchand, hex: string) {
+    const updated = { ...m, comptoir_couleur: "custom" as const, comptoir_couleur_hex: hex };
+    setMarchands(prev => prev.map(x => x.id === m.id ? updated : x));
+    if (selected?.id === m.id) setSelected(updated);
+    try { await adminPatch(m.id, { comptoir_couleur: "custom", comptoir_couleur_hex: hex }); }
     catch { setMarchands(prev => prev.map(x => x.id === m.id ? m : x)); if (selected?.id === m.id) setSelected(m); }
   }
 
@@ -1493,17 +1503,27 @@ export default function AdminPage() {
               <SLabel>Carte comptoir imprimable</SLabel>
               {/* Couleur de la carte comptoir (admin only) — défaut lavande */}
               <div style={{ display: "flex", gap: 6, marginBottom: 6 }}>
-                {([["lavande", "Lavande"], ["marchand", "Couleur marchand"]] as const).map(([v, label]) => {
-                  const active = (selected.comptoir_couleur === "marchand" ? "marchand" : "lavande") === v;
+                {([["lavande", "Lavande"], ["marchand", "Marchand"], ["custom", "Perso."]] as const).map(([v, label]) => {
+                  const mode = selected.comptoir_couleur === "marchand" ? "marchand" : selected.comptoir_couleur === "custom" ? "custom" : "lavande";
+                  const active = mode === v;
                   return (
-                    <button key={v} onClick={() => setComptoirCouleur(selected, v)}
+                    <button key={v} onClick={() => v === "custom" ? setComptoirHex(selected, selected.comptoir_couleur_hex || "#8A5CF6") : setComptoirCouleur(selected, v)}
                       style={{ flex: 1, padding: "8px 0", borderRadius: 8, fontSize: 12, fontWeight: 600, border: `1px solid ${active ? T.btnBg : T.border}`, background: active ? T.btnBg : "transparent", color: active ? T.btnFg : T.sec, cursor: "pointer", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                       {v === "marchand" && <span style={{ width: 11, height: 11, borderRadius: "50%", background: couleurMarchand(selected) || "#8A5CF6", border: "1px solid rgba(0,0,0,0.15)" }} />}
+                      {v === "custom" && <span style={{ width: 11, height: 11, borderRadius: "50%", background: selected.comptoir_couleur_hex || "#8A5CF6", border: "1px solid rgba(0,0,0,0.15)" }} />}
                       {label}
                     </button>
                   );
                 })}
               </div>
+              {selected.comptoir_couleur === "custom" && (
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                  <input type="color" value={selected.comptoir_couleur_hex || "#8A5CF6"}
+                    onChange={e => setComptoirHex(selected, e.target.value)}
+                    style={{ width: 44, height: 32, borderRadius: 8, border: `1px solid ${T.border}`, background: "transparent", cursor: "pointer", padding: 2 }} />
+                  <span style={{ fontSize: 12, fontFamily: "monospace", color: T.sec }}>{(selected.comptoir_couleur_hex || "#8A5CF6").toUpperCase()}</span>
+                </div>
+              )}
               <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
                 {(["A5", "A6"] as const).map(f => (
                   <button key={f} onClick={() => setCardFormat(f)}
