@@ -94,7 +94,7 @@ const PAYS = [
 let cardsCache: { phone: string; cards: CardData[]; prenom: string; nom: string; notifs: ClientNotif[] } | null = null;
 
 export default function MesCartesPage() {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [step, setStep]         = useState<"loading"|"login"|"pin"|"forgot_pin"|"reset_code"|"create_pin"|"main">(() => {
     if (typeof window === "undefined") return "loading";
     const ph = localStorage.getItem(PHONE_KEY);
@@ -113,6 +113,69 @@ export default function MesCartesPage() {
   const [isWallioUser, setIsWallioUser] = useState(false);
   const [tab, setTab]           = useState<"cartes"|"messages"|"map"|"decouvrir">("cartes");
   const [openMsgCommerce, setOpenMsgCommerce] = useState<string | null>(null);
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const msgCardRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia) {
+      setReducedMotion(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+  }, []);
+
+  // Barre d'état iOS : fond clair de l'app cliente → icônes foncées (Style.Light).
+  // Appel JS au plugin déjà installé → s'applique sans rebuild Xcode / nouvelle version App Store.
+  useEffect(() => {
+    (async () => {
+      try {
+        const { Capacitor } = await import("@capacitor/core");
+        if (!Capacitor.isPluginAvailable("StatusBar")) return;
+        const { StatusBar, Style } = await import("@capacitor/status-bar");
+        await StatusBar.setStyle({ style: Style.Light });
+      } catch { /* web/PWA : pas de plugin natif, ignoré */ }
+    })();
+  }, []);
+
+  // Format de date propre à l'onglet Messages (jours calendaires du fuseau du téléphone).
+  const MSG_LOCALE = ({ fr: "fr-FR", ro: "ro-RO", es: "es-ES" } as Record<string, string>)[lang] || "fr-FR";
+  function formatMsgDate(iso: string, withTime: boolean): string {
+    const d = new Date(iso), now = new Date();
+    const sod = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((sod(now) - sod(d)) / 86400000);
+    let base: string;
+    if (diff === 0) base = t.msg_today;
+    else if (diff === 1) base = t.msg_yesterday;
+    else if (diff >= 2 && diff <= 6) {
+      const wd = d.toLocaleDateString(MSG_LOCALE, { weekday: "long" });
+      base = wd.charAt(0).toUpperCase() + wd.slice(1);
+    } else {
+      base = d.toLocaleDateString(MSG_LOCALE, { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" as const } : {}) });
+    }
+    if (!withTime) return base;
+    return `${base} ${d.toLocaleTimeString(MSG_LOCALE, { hour: "2-digit", minute: "2-digit", hour12: false })}`;
+  }
+
+  // Accordéon Messages : FLIP (les cartes du dessous glissent par transform, sans animer la hauteur).
+  function toggleMsgCommerce(mid: string) {
+    const isOpen = openMsgCommerce === mid;
+    const next = isOpen ? null : mid;
+    if (reducedMotion) {
+      setOpenMsgCommerce(next);
+      if (!isOpen) markCommerceRead(mid);
+      return;
+    }
+    const before = new Map<string, number>();
+    msgCardRefs.current.forEach((el, k) => { if (el) before.set(k, el.getBoundingClientRect().top); });
+    setOpenMsgCommerce(next);
+    if (!isOpen) markCommerceRead(mid);
+    requestAnimationFrame(() => {
+      msgCardRefs.current.forEach((el, k) => {
+        if (!el) return;
+        const old = before.get(k);
+        if (old == null) return;
+        const delta = old - el.getBoundingClientRect().top;
+        if (delta) el.animate([{ transform: `translateY(${delta}px)` }, { transform: "none" }], { duration: 320, easing: "cubic-bezier(.32,.72,0,1)" });
+      });
+    });
+  }
   const [catFilter, setCatFilter] = useState("tous");
   const router = useRouter();
 
@@ -1160,53 +1223,56 @@ export default function MesCartesPage() {
               return { mid, arr: sorted, last: sorted[0], unread: sorted.filter(n => !n.read).length, nom: sorted[0].marchandNom };
             }).sort((a, b) => b.last.sentAt.localeCompare(a.last.sentAt));
 
-            return list.map(g => {
-              const card = cards.find(c => c.marchandId === g.mid);
-              const open = openMsgCommerce === g.mid;
-              const d = new Date(g.last.sentAt);
-              const dateStr = d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
-              const logo = (card?.logoShape === "round" && card?.logoCircleUrl) ? card.logoCircleUrl : card?.logoUrl;
-              return (
-                <div key={g.mid} style={{ ...glass, borderRadius: 20, overflow: "hidden" }}>
-                  <button onClick={() => { const next = open ? null : g.mid; setOpenMsgCommerce(next); if (!open) markCommerceRead(g.mid); }}
-                    style={{ width: "100%", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", padding: "16px 18px", display: "flex", gap: 14, alignItems: "center" }}>
-                    {logo ? (
-                      <img src={logo} alt="" style={{ width: 40, height: 40, borderRadius: card?.logoShape === "round" ? "50%" : 12, objectFit: "contain", background: "rgba(142,155,181,0.1)", flexShrink: 0 }} />
-                    ) : (
-                      <div style={{ width: 40, height: 40, borderRadius: 12, background: card?.couleur || "#5B7CFA", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                        <span style={{ fontSize: 16, fontWeight: 700, color: "white" }}>{g.nom[0]?.toUpperCase()}</span>
-                      </div>
-                    )}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                        <p style={{ fontSize: 14, fontWeight: g.unread > 0 ? 600 : 500, color: "#1C2333", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.nom}</p>
-                        <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                          <span style={{ fontSize: 11, color: "#8E9BB5" }}>{dateStr}</span>
-                          {g.unread > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: "#9E8BD6", color: "white", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{g.unread}</span>}
-                        </span>
-                      </div>
-                      <p style={{ fontSize: 13, color: "#6E7A8A", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: g.unread > 0 ? 600 : 400 }}>{g.last.title}</p>
-                    </div>
-                  </button>
-                  {open && (
-                    <div style={{ borderTop: "1px solid rgba(142,155,181,0.14)", display: "flex", flexDirection: "column" }}>
-                      {g.arr.map(n => {
-                        const nd = new Date(n.sentAt);
-                        return (
-                          <div key={n.id} style={{ padding: "12px 18px", borderBottom: "1px solid rgba(142,155,181,0.08)" }}>
-                            <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-                              <p style={{ fontSize: 13, fontWeight: 600, color: "#1C2333" }}>{n.title}</p>
-                              <p style={{ fontSize: 11, color: "#8E9BB5", flexShrink: 0 }}>{nd.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} {nd.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</p>
-                            </div>
-                            <p style={{ fontSize: 13, color: "#6E7A8A", lineHeight: 1.45, marginTop: 3 }}>{n.body}</p>
+            return (
+              <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                {list.map(g => {
+                  const card = cards.find(c => c.marchandId === g.mid);
+                  const open = openMsgCommerce === g.mid;
+                  const dateStr = formatMsgDate(g.last.sentAt, false);
+                  const isRound = card?.logoShape === "round";
+                  const logo = (isRound && card?.logoCircleUrl) ? card.logoCircleUrl : card?.logoUrl;
+                  return (
+                    <div key={g.mid} ref={el => { msgCardRefs.current.set(g.mid, el); }}
+                      style={{ background: "#fff", borderRadius: 22, overflow: "hidden", boxShadow: "0 1px 2px rgba(20,24,38,.04), 0 8px 24px rgba(20,24,38,.05)" }}>
+                      <button onClick={() => toggleMsgCommerce(g.mid)} aria-expanded={open}
+                        style={{ width: "100%", background: "transparent", border: "none", cursor: "pointer", textAlign: "left", padding: "14px 16px", minHeight: 74, display: "flex", gap: 14, alignItems: "center" }}>
+                        {logo ? (
+                          <img src={logo} alt="" style={{ width: 44, height: 44, borderRadius: isRound ? "50%" : 12, objectFit: "contain", background: "rgba(142,155,181,0.08)", flexShrink: 0, boxShadow: isRound ? "none" : "0 0 0 .75px rgba(20,24,38,.09)" }} />
+                        ) : (
+                          <div style={{ width: 44, height: 44, borderRadius: 12, background: card?.couleur || "#5B7CFA", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                            <span style={{ fontSize: 17, fontWeight: 700, color: "white" }}>{g.nom[0]?.toUpperCase()}</span>
                           </div>
-                        );
-                      })}
+                        )}
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: 15.5, fontWeight: 600, letterSpacing: "-0.25px", lineHeight: "20px", color: "#141826", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{g.nom}</p>
+                          <p style={{ fontSize: 13.5, color: "#6B7488", lineHeight: "18px", marginTop: 2, letterSpacing: "-0.1px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: g.unread > 0 ? 600 : 400 }}>{g.last.title}</p>
+                        </div>
+                        <span style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                          {g.unread > 0 && <span style={{ minWidth: 18, height: 18, padding: "0 5px", borderRadius: 9, background: "#9E8BD6", color: "white", fontSize: 11, fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{g.unread}</span>}
+                          <span style={{ fontSize: 12, color: "#8A93A6", fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{dateStr}</span>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={open ? "#141826" : "#A9B0C0"} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, transform: open ? "rotate(180deg)" : "none", transition: reducedMotion ? "none" : "transform .32s cubic-bezier(.32,.72,0,1)" }}>
+                            <path d="m6 9 6 6 6-6"/>
+                          </svg>
+                        </span>
+                      </button>
+                      {open && (
+                        <div style={{ padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                          {g.arr.map((n, i) => (
+                            <div key={n.id} className="wallio-msg-in" style={{ background: "#F5F6FA", borderRadius: 14, padding: "12px 14px 13px", animationDelay: reducedMotion ? undefined : `${i * 40}ms` }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                                <p style={{ fontSize: 12.5, fontWeight: 600, color: "#141826" }}>{n.title}</p>
+                                <p style={{ fontSize: 12, color: "#8A93A6", flexShrink: 0, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatMsgDate(n.sentAt, true)}</p>
+                              </div>
+                              <p style={{ fontSize: 14.5, lineHeight: "21px", letterSpacing: "-0.12px", color: "#2A3042", marginTop: 4 }}>{n.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            });
+                  );
+                })}
+              </div>
+            );
           })()
         )}
 

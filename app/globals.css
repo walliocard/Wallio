@@ -390,3 +390,16 @@ input[type="range"].zoom-slider::-moz-range-progress {
   50% { transform: scale(0.88); }
   100% { transform: scale(1); }
 }
+
+/* Onglet Messages — apparition décalée des messages (transform + opacity uniquement) */
+@keyframes wallioMsgIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: none; }
+}
+.wallio-msg-in {
+  animation: wallioMsgIn 0.28s cubic-bezier(.32,.72,0,1) backwards;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wallio-msg-in { animation: none !important; }
+}
