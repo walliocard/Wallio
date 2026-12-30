@@ -10,12 +10,11 @@ export async function GET(req: Request) {
     const snap = await adminDb().collection("wallio_users").doc(telephone).get();
     if (!snap.exists) return NextResponse.json({ exists: false });
     const data = snap.data()!;
+    // Ne renvoyer que ce qui sert à choisir l'écran suivant — jamais nom/prénom/e-mail
+    // (porte publique sans auth : évite le moissonnage des PII par simple numéro).
     return NextResponse.json({
       exists: true,
       hasPin: !!data.pin_hash,
-      prenom: data.prenom,
-      nom: data.nom,
-      email: data.email || null,
     });
   } catch (e) {
     console.error("check-user error:", e);
