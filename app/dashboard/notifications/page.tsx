@@ -47,6 +47,8 @@ export default function NotificationsPage() {
   const [clientList, setClientList] = useState<ClientItem[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [clientSearch, setClientSearch] = useState("");
+  const [perso, setPerso] = useState<{ titre: string; message: string }[]>([]);
+  const [tplHint, setTplHint] = useState(false);
   const typingRef = useRef(false);
 
   const expiresAt = expiresDate ? `${expiresDate}T${expiresTime || "23:00"}` : "";
@@ -69,6 +71,39 @@ export default function NotificationsPage() {
       setClientList(list);
     });
   }, [user?.uid]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Modèles perso du marchand (stockés sur le doc marchand : notif_modeles)
+  useEffect(() => {
+    const m = marchand as Record<string, unknown> | null;
+    if (m && Array.isArray(m.notif_modeles)) {
+      setPerso(m.notif_modeles as { titre: string; message: string }[]);
+    }
+  }, [marchand]);
+
+  async function persistPerso(next: { titre: string; message: string }[]) {
+    setPerso(next);
+    try {
+      const idToken = await getAuth().currentUser?.getIdToken();
+      await fetch("/api/marchand/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken, notif_modeles: next }),
+      });
+    } catch { /* non bloquant : la liste reste à jour localement */ }
+  }
+
+  function ajouterModele() {
+    const tt = title.trim(), bb = body.trim();
+    if (!tt || !bb) { setTplHint(true); setTimeout(() => setTplHint(false), 2500); return; }
+    if (perso.length >= 1) return; // un seul modèle perso à la fois
+    haptic("light");
+    persistPerso([{ titre: tt, message: bb }]);
+  }
+
+  function supprimerModele(i: number) {
+    haptic("light");
+    persistPerso(perso.filter((_, idx) => idx !== i));
+  }
 
   function setQuickExpiry(hours: number) {
     const d = new Date(Date.now() + hours * 3600000);
@@ -153,11 +188,6 @@ export default function NotificationsPage() {
       label: t.notif_tpl_event_title,
       icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
       title: t.notif_tpl_event_title, body: t.notif_tpl_event_body,
-    },
-    {
-      label: t.notif_tpl_reward_title,
-      icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
-      title: t.notif_tpl_reward_title, body: t.notif_tpl_reward_body,
     },
   ];
 
@@ -352,7 +382,45 @@ export default function NotificationsPage() {
                   </p>
                 </button>
               ))}
+
+              {/* 4ᵉ case : modèle perso (un seul) ou bouton + pour le créer */}
+              {perso.length > 0 ? (
+                <div
+                  onClick={() => applyTemplate(perso[0].titre, perso[0].message)}
+                  className="relative text-left rounded-xl transition-all active:scale-95 w-full cursor-pointer"
+                  style={{
+                    padding: "12px",
+                    background: title === perso[0].titre ? "rgba(75,79,214,0.08)" : "var(--bg)",
+                    border: `1px solid ${title === perso[0].titre ? "#4B4FD6" : "var(--border)"}`,
+                  }}>
+                  <button
+                    onClick={e => { e.stopPropagation(); supprimerModele(0); }}
+                    aria-label="Supprimer le modèle"
+                    className="absolute top-1.5 right-1.5 flex items-center justify-center rounded-full active:scale-90"
+                    style={{ width: 20, height: 20, background: "var(--glass-bg)", border: "1px solid var(--border)" }}>
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--fg-tertiary)" strokeWidth="2.5" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                  </button>
+                  <div className="flex items-center gap-1.5 mb-1.5 pr-6">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4Z"/></svg>
+                    <p className="text-[12px] font-semibold truncate" style={{ color: title === perso[0].titre ? "#4B4FD6" : "var(--fg)" }}>{perso[0].titre}</p>
+                  </div>
+                  <p className="text-[11px]" style={{ color: "var(--fg-tertiary)", lineHeight: 1.4, display: "-webkit-box", WebkitLineClamp: 3 as never, WebkitBoxOrient: "vertical" as never, overflow: "hidden" }}>
+                    {perso[0].message}
+                  </p>
+                </div>
+              ) : (
+                <button onClick={ajouterModele}
+                  className="rounded-xl transition-all active:scale-95 w-full flex flex-col items-center justify-center gap-1"
+                  style={{ padding: "12px", minHeight: 74, background: "transparent", border: "1px dashed var(--border)", color: "var(--fg-tertiary)" }}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  <span className="text-[11px] font-semibold" style={{ color: "#4B4FD6" }}>{t.notif_add_template}</span>
+                </button>
+              )}
             </div>
+
+            <p className="text-[11px] mt-2.5" style={{ color: tplHint ? "#FF9F0A" : "var(--fg-tertiary)", lineHeight: 1.4 }}>
+              {tplHint ? t.notif_template_empty : t.notif_custom_hint}
+            </p>
           </div>
 
         </div>

@@ -130,7 +130,7 @@ export async function POST(req: Request) {
     "palier_intermediaire", "nom_recompense_petit", "nom_recompense_grand",
     "icone_tampons", "couleur_principale", "couleur_secondaire",
     "anti_doublon_delai", "fuseau_horaire",
-    "notif_actif", "notif_message",
+    "notif_actif", "notif_message", "notif_modeles",
     "double_tampons_fin",
     "automatisations",
     "milestone_rewards",
