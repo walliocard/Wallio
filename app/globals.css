@@ -391,15 +391,25 @@ input[type="range"].zoom-slider::-moz-range-progress {
   100% { transform: scale(1); }
 }
 
-/* Onglet Messages — apparition décalée des messages (transform + opacity uniquement) */
+/* Onglet Messages — ouverture : le groupe se déplie depuis sous l'en-tête (transform + opacity) */
+@keyframes wallioMsgGroupIn {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: none; }
+}
+.wallio-msg-group {
+  animation: wallioMsgGroupIn 0.34s cubic-bezier(.32,.72,0,1) both;
+  will-change: transform, opacity;
+}
+/* Chaque message apparaît en léger décalage par-dessus le dépliage du groupe */
 @keyframes wallioMsgIn {
-  from { opacity: 0; transform: translateY(-8px); }
+  from { opacity: 0; transform: translateY(-6px); }
   to   { opacity: 1; transform: none; }
 }
 .wallio-msg-in {
-  animation: wallioMsgIn 0.28s cubic-bezier(.32,.72,0,1) backwards;
+  animation: wallioMsgIn 0.3s cubic-bezier(.32,.72,0,1) backwards;
   will-change: transform, opacity;
 }
 @media (prefers-reduced-motion: reduce) {
+  .wallio-msg-group,
   .wallio-msg-in { animation: none !important; }
 }

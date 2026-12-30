@@ -113,6 +113,9 @@ export default function MesCartesPage() {
   const [isWallioUser, setIsWallioUser] = useState(false);
   const [tab, setTab]           = useState<"cartes"|"messages"|"map"|"decouvrir">("cartes");
   const [openMsgCommerce, setOpenMsgCommerce] = useState<string | null>(null);
+  // Mémorise quels messages étaient non-lus au moment de l'ouverture (pour les signaler
+  // visuellement même après passage en lu). Visuel uniquement — aucune incidence métier.
+  const [unreadSeen, setUnreadSeen] = useState<Record<string, string[]>>({});
   const [reducedMotion, setReducedMotion] = useState(false);
   const msgCardRefs = useRef<Map<string, HTMLDivElement | null>>(new Map());
   useEffect(() => {
@@ -605,6 +608,9 @@ export default function MesCartesPage() {
     if (!clientId) return;
     const arr = notifsMapRef.current.get(clientId);
     if (!arr || !arr.some(n => !n.read)) return;
+    // Snapshot visuel des non-lus avant de les marquer lus
+    const unreadIds = arr.filter(n => !n.read).map(n => n.id);
+    if (unreadIds.length) setUnreadSeen(prev => ({ ...prev, [marchandId]: unreadIds }));
     const updated = arr.map(n => ({ ...n, read: true }));
     notifsMapRef.current.set(clientId, updated);
     setNotifs(prev => prev.map(n => n.marchandId === marchandId ? { ...n, read: true } : n));
@@ -1256,16 +1262,24 @@ export default function MesCartesPage() {
                         </span>
                       </button>
                       {open && (
-                        <div style={{ padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          {g.arr.map((n, i) => (
-                            <div key={n.id} className="wallio-msg-in" style={{ background: "#F5F6FA", borderRadius: 14, padding: "12px 14px 13px", animationDelay: reducedMotion ? undefined : `${i * 40}ms` }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
-                                <p style={{ fontSize: 12.5, fontWeight: 600, color: "#141826" }}>{n.title}</p>
-                                <p style={{ fontSize: 12, color: "#8A93A6", flexShrink: 0, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatMsgDate(n.sentAt, true)}</p>
-                              </div>
-                              <p style={{ fontSize: 14.5, lineHeight: "21px", letterSpacing: "-0.12px", color: "#2A3042", marginTop: 4 }}>{n.body}</p>
-                            </div>
-                          ))}
+                        <div style={{ overflow: "hidden" }}>
+                          <div className="wallio-msg-group" style={{ padding: "0 12px 12px", display: "flex", flexDirection: "column", gap: 8 }}>
+                            {g.arr.map((n, i) => {
+                              const wasUnread = unreadSeen[g.mid]?.includes(n.id);
+                              return (
+                                <div key={n.id} className="wallio-msg-in" style={{ background: "#F5F6FA", borderRadius: 14, padding: "12px 14px 13px", animationDelay: reducedMotion ? undefined : `${i * 40}ms` }}>
+                                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                                      {wasUnread && <span style={{ width: 6, height: 6, borderRadius: 3, background: "#9E8BD6", flexShrink: 0 }} />}
+                                      <p style={{ fontSize: 12.5, fontWeight: 600, color: "#141826", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{n.title}</p>
+                                    </div>
+                                    <p style={{ fontSize: 12, color: "#8A93A6", flexShrink: 0, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>{formatMsgDate(n.sentAt, true)}</p>
+                                  </div>
+                                  <p style={{ fontSize: 14.5, lineHeight: "21px", letterSpacing: "-0.12px", color: "#2A3042", marginTop: 4 }}>{n.body}</p>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
                       )}
                     </div>
