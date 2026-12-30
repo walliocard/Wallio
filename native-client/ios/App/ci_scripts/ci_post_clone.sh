@@ -10,7 +10,13 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 # Node.js 22 LTS (Node 20 est déprécié depuis oct. 2026 → son install brew peut
 # échouer ; 22 est supporté par Capacitor 7 ET 8). On NE masque PAS l'échec d'install,
 # sinon node reste introuvable et le script sort en 127 plus loin (bug du build 53).
-brew install node@22
+#
+# IMPORTANT (build 76, 2026-12-30) : sans `brew update`, le node@22 installé était
+# périmé vs le simdjson de l'image (node attendait libsimdjson.39.dylib absent) →
+# `node` crashait en "Abort trap: 6" (exit 134) dès `npm install`. On met à jour les
+# formules puis on (ré)installe node@22 pour que node ET simdjson soient cohérents.
+brew update
+brew reinstall node@22 || brew install node@22
 brew link --force --overwrite node@22 2>/dev/null || true
 export PATH="/opt/homebrew/opt/node@22/bin:$PATH"
 
