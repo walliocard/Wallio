@@ -166,6 +166,9 @@ export default function AdminPage() {
   const [faStatut, setFaStatut] = useState<"emise"|"payee">("emise");
   const [faRemise, setFaRemise] = useState("");
   const [faRemiseLabel, setFaRemiseLabel] = useState("");
+  const [faReceiverICE, setFaReceiverICE] = useState("");
+  const [faReceiverIF, setFaReceiverIF] = useState("");
+  const factureResRef = useRef<{ polices: { normal: string; medium: string; semibold: string }; cachet?: string } | null>(null);
   // ── Contrat ──
   const [ctMarchandId, setCtMarchandId] = useState("");
   const [ctRef,    setCtRef]    = useState(() => `WAL-${new Date().getFullYear()}-${Math.floor(1000+Math.random()*9000)}`);
@@ -827,6 +830,9 @@ export default function AdminPage() {
     setFaEmail(m.email || "");
     setFaAdresse(`${m.ville || ""}${m.pays ? `, ${m.pays}` : ""}`);
     setFaPays(m.pays || "Maroc");
+    const mr = m as Record<string, unknown>;
+    setFaReceiverICE((mr.ice as string) || "");
+    setFaReceiverIF((mr.if as string) || "");
     setFaType(m.abonnement_type || "mensuel");
     const devise = m.pays === "Maroc" ? "DH" : "€";
     setFaDevise(devise);
@@ -836,188 +842,104 @@ export default function AdminPage() {
     setFaPrix(prix);
   }
 
+  // Charge polices Geist (base64) + cachet (data URL) pour le rendu PDF vectoriel. Mémoïsé.
+  async function chargerRessourcesFacture() {
+    if (factureResRef.current) return factureResRef.current;
+    const toB64 = async (url: string) => {
+      const buf = await (await fetch(url)).arrayBuffer();
+      let s = "";
+      const bytes = new Uint8Array(buf);
+      for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+      return btoa(s);
+    };
+    const [normal, medium, semibold] = await Promise.all([
+      toB64("/fonts/Geist-Regular.ttf"),
+      toB64("/fonts/Geist-Medium.ttf"),
+      toB64("/fonts/Geist-SemiBold.ttf"),
+    ]);
+    let cachet: string | undefined;
+    try {
+      const blob = await (await fetch("/cachet-wallio.png")).blob();
+      cachet = await new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob); });
+    } catch { /* cachet optionnel */ }
+    factureResRef.current = { polices: { normal, medium, semibold }, cachet };
+    return factureResRef.current;
+  }
+
   async function telechargerFacture() {
-    const dureeLabel = faType === "6mois" ? "6 mois" : faType === "annuel" ? "1 an" : "1 mois";
-    const dateFin = calcFin(faEcheance, faType);
     const paiementLabel = faPaiement === "virement" ? "Virement bancaire" : faPaiement === "especes" ? "Espèces" : "Chèque";
-    const statutColor = faStatut === "payee" ? "#34C759" : "#FF9F0A";
-    const statutLabel = faStatut === "payee" ? "PAYÉE" : "ÉMISE";
     const prixNum = parseFloat(faPrix.replace(/\s/g, "")) || 0;
     const remiseNum = parseFloat(faRemise.replace(/\s/g, "")) || 0;
-    const totalNet = Math.max(0, prixNum - remiseNum);
-    const fmt = (n: number) => n % 1 === 0 ? `${n}` : n.toFixed(2);
+    const estRoumanie = faDevise === "RON" || /roum/i.test(faPays);
 
-    const html = `<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Facture ${faRef} — ${faNom}</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif; color: #1D1D1F; font-size: 13px; background: #F5F5F7; }
-  .actions { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid #E5E5EA; padding: 12px 24px; display: flex; gap: 10px; align-items: center; }
-  .actions button { padding: 8px 18px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; }
-  .btn-back { background: #F2F2F7; color: #1D1D1F; }
-  .btn-pdf { background: #007AFF; color: white; }
-  .doc { max-width: 820px; margin: 32px auto; background: white; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08); }
-  .accent-bar { height: 4px; background: linear-gradient(90deg, #007AFF, #8B5CF6); }
-  .doc-inner { padding: 52px 64px; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 36px; }
-  .brand-name { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; color: #007AFF; }
-  .brand-sub { font-size: 11px; color: #AEAEB2; margin-top: 3px; line-height: 1.8; }
-  .facture-label { text-align: right; }
-  .facture-label h1 { font-size: 30px; font-weight: 800; letter-spacing: -1px; color: #1D1D1F; }
-  .facture-label .ref { font-size: 12px; color: #6E6E73; margin-top: 6px; line-height: 1.9; }
-  .statut { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: ${statutColor}; background: ${faStatut === "payee" ? "rgba(52,199,89,0.10)" : "rgba(255,159,10,0.10)"}; margin-top: 8px; }
-  .divider { height: 1px; background: #E5E5EA; margin: 0 0 32px; }
-  .parties { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-bottom: 36px; border: 1px solid #E5E5EA; border-radius: 12px; overflow: hidden; }
-  .partie { padding: 20px 24px; }
-  .partie:first-child { border-right: 1px solid #E5E5EA; }
-  .partie h3 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #007AFF; margin-bottom: 10px; }
-  .partie p { font-size: 13px; line-height: 1.7; color: #3A3A3C; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 28px; border-radius: 10px; overflow: hidden; border: 1px solid #E5E5EA; }
-  thead tr { background: #F2F2F7; }
-  thead th { padding: 11px 16px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #6E6E73; text-align: left; }
-  tbody td { padding: 16px; font-size: 13px; color: #1D1D1F; border-bottom: 1px solid #F2F2F7; }
-  tbody tr:last-child td { border-bottom: none; }
-  .totaux { display: flex; justify-content: flex-end; margin-bottom: 32px; }
-  .totaux-inner { min-width: 280px; border: 1px solid #E5E5EA; border-radius: 10px; overflow: hidden; }
-  .totaux-row { display: flex; justify-content: space-between; padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #F2F2F7; }
-  .totaux-row:last-child { border-bottom: none; }
-  .totaux-row.total { background: #007AFF; color: white; font-size: 15px; font-weight: 700; }
-  .infos-paiement { border: 1px solid #E5E5EA; border-radius: 12px; overflow: hidden; margin-bottom: 36px; }
-  .infos-paiement-header { background: #F2F2F7; padding: 10px 20px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #6E6E73; }
-  .infos-paiement-body { padding: 16px 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; }
-  .infos-paiement-body p { font-size: 13px; line-height: 1.8; color: #3A3A3C; }
-  .rib-box { grid-column: 1 / -1; background: #F9F9FB; border-radius: 8px; padding: 12px 16px; margin-top: 6px; }
-  .rib-box p { font-size: 12px; line-height: 1.9; }
-  .footer { font-size: 11px; color: #AEAEB2; text-align: center; padding-top: 24px; border-top: 1px solid #F2F2F7; }
-  @media (max-width: 620px) {
-    .doc { margin: 0; border-radius: 0; }
-    .doc-inner { padding: 28px 20px; }
-    .header { flex-direction: column; gap: 14px; }
-    .facture-label { text-align: left; }
-    .parties { grid-template-columns: 1fr; }
-    .partie:first-child { border-right: none; border-bottom: 1px solid #E5E5EA; }
-    .totaux { justify-content: stretch; }
-    .totaux-inner { min-width: 100%; }
-    .infos-paiement-body { grid-template-columns: 1fr; }
-  }
-  @media print {
-    .actions { display: none !important; }
-    body { background: white; }
-    .doc { box-shadow: none; border-radius: 0; margin: 0; }
-    .doc-inner { padding: 40px 48px; }
-    .accent-bar { display: none; }
-  }
-</style>
-</head>
-<body>
-<div class="actions">
-  <button class="btn-back" onclick="window.close()">← Fermer</button>
-  <button class="btn-pdf" onclick="window.print()">Télécharger en PDF</button>
-</div>
-<div class="doc">
-  <div class="accent-bar"></div>
-  <div class="doc-inner">
+    // Fin de période en ISO (même logique que calcFin, format AAAA-MM-JJ pour le module).
+    const finDate = new Date(faEcheance + "T12:00:00");
+    if (faType === "mensuel") finDate.setMonth(finDate.getMonth() + 1);
+    else if (faType === "6mois") finDate.setMonth(finDate.getMonth() + 6);
+    else finDate.setFullYear(finDate.getFullYear() + 1);
+    finDate.setDate(finDate.getDate() - 1);
+    const periodeFinISO = `${finDate.getFullYear()}-${String(finDate.getMonth() + 1).padStart(2, "0")}-${String(finDate.getDate()).padStart(2, "0")}`;
 
-    <div class="header">
-      <div>
-        <div class="brand-name">Wallio</div>
-        <div class="brand-sub">Mohamed Karim Mejbar · Auto-entrepreneur<br>ICE : 003655578000095 · IF : 42798171<br>Sonaba, Secteur R, N°266 · Agadir, Maroc<br>wallio.card@gmail.com · app.walliocard.com</div>
-      </div>
-      <div class="facture-label">
-        <h1>FACTURE</h1>
-        <div class="ref">
-          N° <strong>${faRef}</strong><br>
-          Date : ${new Date(faDate).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}<br>
-          Début : ${new Date(faEcheance).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}
-        </div>
-        <span class="statut">${statutLabel}</span>
-      </div>
-    </div>
+    const facture = {
+      numero: faRef,
+      dateEmission: faDate,
+      periode: { debut: faEcheance, fin: periodeFinISO },
+      statut: faStatut === "payee" ? "payee" : "a_regler",
+      datePaiement: faStatut === "payee" ? faDate : undefined,
+      devise: faDevise,
+      emetteur: {
+        nom: "Mohamed Karim Mejbar",
+        qualite: "Auto-entrepreneur · Wallio",
+        adresse: "Sonaba, Secteur R, N°266",
+        ville: "Agadir, Maroc",
+        ice: "003655578000095",
+        if: "42798171",
+      },
+      client: {
+        nom: faNom || "—",
+        adresse: faAdresse || undefined,
+        ville: faPays || undefined,
+        ...(estRoumanie
+          ? { identifiant: faReceiverICE ? `CUI ${faReceiverICE}` : undefined }
+          : { ice: faReceiverICE || undefined }),
+        if: faReceiverIF || undefined,
+      },
+      lignes: [
+        {
+          titre: `Abonnement Wallio ${ABO_LABELS[faType]}`,
+          detail: "Plateforme SaaS fidélité · Apple Wallet & Google Wallet · Dashboard marchand",
+          quantite: 1,
+          prixUnitaire: prixNum,
+        },
+        ...(remiseNum > 0
+          ? [{ titre: faRemiseLabel || "Remise", quantite: 1, prixUnitaire: -remiseNum }]
+          : []),
+      ],
+      mentionTva: estRoumanie
+        ? "Taxare inversă · TVA non applicable"
+        : "En application de la franchise en base de TVA, la TVA n'est pas applicable.",
+      paiement: {
+        mode: paiementLabel,
+        reference: faRef,
+        ...(faPaiement === "virement"
+          ? { banque: "Attijariwafa Bank", titulaire: "M. Mohamed Karim Mejbar", rib: "007 010 0006682000480455 27", swift: "BCMAMAMC" }
+          : {}),
+      },
+      contact: ["walliocard.com", "wallio.card@gmail.com", "WhatsApp +212 6 54 76 81 91"],
+    };
 
-    <div class="divider"></div>
+    if (faMarchandId && (faReceiverICE || faReceiverIF)) {
+      adminPatch(faMarchandId, { ice: faReceiverICE, if: faReceiverIF }).catch(() => {});
+    }
 
-    <div class="parties">
-      <div class="partie">
-        <h3>Émetteur</h3>
-        <p><strong>Mohamed Karim Mejbar</strong></p>
-        <p>Auto-entrepreneur · Wallio</p>
-        <p>ICE : 003655578000095</p>
-        <p>IF : 42798171</p>
-        <p>Sonaba, Secteur R, N°266<br>Agadir, Maroc</p>
-      </div>
-      <div class="partie">
-        <h3>Facturé à</h3>
-        <p><strong>${faNom || "—"}</strong></p>
-        <p>${faEmail || "—"}</p>
-        <p>${faAdresse || "—"}</p>
-        <p>${faPays}</p>
-      </div>
-    </div>
-
-    <table>
-      <thead>
-        <tr>
-          <th>Description</th>
-          <th>Période</th>
-          <th style="text-align:right">Qté</th>
-          <th style="text-align:right">Montant HT</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr>
-          <td>
-            <strong>Wallio — Abonnement ${ABO_LABELS[faType]}</strong><br>
-            <span style="color:#6E6E73;font-size:12px;">Plateforme SaaS fidélité · Apple Wallet &amp; Google Wallet · Dashboard marchand</span>
-          </td>
-          <td style="color:#6E6E73">${dureeLabel}</td>
-          <td style="text-align:right">1</td>
-          <td style="text-align:right"><strong>${faPrix} ${faDevise}</strong></td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="totaux">
-      <div class="totaux-inner">
-        <div class="totaux-row"><span>Sous-total HT</span><span>${faPrix} ${faDevise}</span></div>
-        ${remiseNum > 0 ? `<div class="totaux-row" style="color:#FF3B30"><span>${faRemiseLabel || "Remise"}</span><span>− ${fmt(remiseNum)} ${faDevise}</span></div>` : ""}
-        <div class="totaux-row"><span>TVA (auto-entrepreneur exonéré)</span><span>0,00 ${faDevise}</span></div>
-        <div class="totaux-row total"><span>TOTAL TTC</span><span>${fmt(totalNet)} ${faDevise}</span></div>
-      </div>
-    </div>
-
-    <div class="infos-paiement">
-      <div class="infos-paiement-header">Informations de paiement</div>
-      <div class="infos-paiement-body">
-        <p><strong>Mode :</strong> ${paiementLabel}</p>
-        <p><strong>Référence :</strong> ${faRef}</p>
-        <p><strong>Début de période :</strong> ${new Date(faEcheance).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}</p>
-        <p><strong>Fin de période :</strong> ${dateFin}</p>
-        ${faPaiement === "virement" ? `
-        <div class="rib-box">
-          <p><strong>Banque :</strong> Attijariwafa Bank</p>
-          <p><strong>Titulaire :</strong> M. Mohamed Karim Mejbar</p>
-          <p><strong>RIB :</strong> 007 010 0006682000480455 27</p>
-          <p><strong>SWIFT/BIC :</strong> BCMAMAMC</p>
-        </div>` : ""}
-      </div>
-    </div>
-
-    <div class="footer">
-      <p>Wallio · Mohamed Karim Mejbar · Auto-entrepreneur · ICE 003655578000095 · IF 42798171</p>
-      <p style="margin-top:4px">Sonaba, Secteur R, N°266, Agadir, Maroc · wallio.card@gmail.com · app.walliocard.com</p>
-      <p style="margin-top:8px;font-style:italic">En application de la franchise en base de TVA, la TVA n'est pas applicable.</p>
-    </div>
-
-  </div>
-</div>
-</body>
-</html>`;
-
-    await downloadPDF(html, `Facture-Wallio-${faNom || faRef}`);
+    const win = iosWin();
+    const [{ default: jsPDF }, { creerFacturePdf }, res] = await Promise.all([
+      import("jspdf"),
+      import("@/lib/facture-pdf"),
+      chargerRessourcesFacture(),
+    ]);
+    const doc = creerFacturePdf(jsPDF, res, facture);
+    triggerDownload(win, doc.output("bloburl") as unknown as string, `Facture-Wallio-${faNom || faRef}.pdf`);
   }
 
   // ── Palette active ──────────────────────────────────────────────────────────
@@ -2098,6 +2020,14 @@ export default function AdminPage() {
                   <div style={{ gridColumn: "1/-1" }}>
                     <p style={{ fontSize: 12, color: T.sec, marginBottom: 6 }}>Adresse</p>
                     <input value={faAdresse} onChange={e => setFaAdresse(e.target.value)} placeholder="Adresse, ville, pays" style={{ ...inputStyle }} />
+                  </div>
+                  <div>
+                    <p style={{ fontSize: 12, color: T.sec, marginBottom: 6 }}>ICE (receveur)</p>
+                    <input value={faReceiverICE} onChange={e => setFaReceiverICE(e.target.value)} placeholder="ICE du marchand" style={{ ...inputStyle }} />
+                  </div>
+                  <div>
+                    <p style={{ fontSize: 12, color: T.sec, marginBottom: 6 }}>IF (receveur)</p>
+                    <input value={faReceiverIF} onChange={e => setFaReceiverIF(e.target.value)} placeholder="IF du marchand" style={{ ...inputStyle }} />
                   </div>
                 </div>
 
