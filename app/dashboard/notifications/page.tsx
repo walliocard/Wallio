@@ -48,7 +48,9 @@ export default function NotificationsPage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [clientSearch, setClientSearch] = useState("");
   const [perso, setPerso] = useState<{ titre: string; message: string }[]>([]);
-  const [tplHint, setTplHint] = useState(false);
+  const [showTplSheet, setShowTplSheet] = useState(false);
+  const [tplTitle, setTplTitle] = useState("");
+  const [tplBody, setTplBody] = useState("");
   const typingRef = useRef(false);
 
   const expiresAt = expiresDate ? `${expiresDate}T${expiresTime || "23:00"}` : "";
@@ -84,20 +86,28 @@ export default function NotificationsPage() {
     setPerso(next);
     try {
       const idToken = await getAuth().currentUser?.getIdToken();
+      if (!idToken) return;
       await fetch("/api/marchand/save", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken, notif_modeles: next }),
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+        body: JSON.stringify({ notif_modeles: next }),
       });
     } catch { /* non bloquant : la liste reste à jour localement */ }
   }
 
-  function ajouterModele() {
-    const tt = title.trim(), bb = body.trim();
-    if (!tt || !bb) { setTplHint(true); setTimeout(() => setTplHint(false), 2500); return; }
-    if (perso.length >= 1) return; // un seul modèle perso à la fois
+  // Ouvre la feuille de création (pré-remplie avec ce qui est déjà écrit, sinon vide)
+  function ouvrirTplSheet() {
+    setTplTitle(title);
+    setTplBody(body);
+    setShowTplSheet(true);
+  }
+
+  function enregistrerModele() {
+    const tt = tplTitle.trim(), bb = tplBody.trim();
+    if (!tt || !bb) return;
     haptic("light");
     persistPerso([{ titre: tt, message: bb }]);
+    setShowTplSheet(false);
   }
 
   function supprimerModele(i: number) {
@@ -409,7 +419,7 @@ export default function NotificationsPage() {
                   </p>
                 </div>
               ) : (
-                <button onClick={ajouterModele}
+                <button onClick={ouvrirTplSheet}
                   className="rounded-xl transition-all active:scale-95 w-full flex flex-col items-center justify-center gap-1"
                   style={{ padding: "12px", minHeight: 74, background: "transparent", border: "1px dashed var(--border)", color: "var(--fg-tertiary)" }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B4FD6" strokeWidth="2" strokeLinecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -418,8 +428,8 @@ export default function NotificationsPage() {
               )}
             </div>
 
-            <p className="text-[11px] mt-2.5" style={{ color: tplHint ? "#FF9F0A" : "var(--fg-tertiary)", lineHeight: 1.4 }}>
-              {tplHint ? t.notif_template_empty : t.notif_custom_hint}
+            <p className="text-[11px] mt-2.5" style={{ color: "var(--fg-tertiary)", lineHeight: 1.4 }}>
+              {t.notif_custom_hint}
             </p>
           </div>
 
@@ -585,6 +595,69 @@ export default function NotificationsPage() {
               className="w-full py-4 mt-4 rounded-2xl text-[15px] font-semibold text-white"
               style={{ background: "linear-gradient(135deg,#2F7BFF,#8B5CF6)" }}>
               Confirmer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Bottom sheet : création du modèle personnalisé */}
+      {showTplSheet && (
+        <div className="fixed inset-0 z-50 flex items-end md:items-center justify-center"
+          style={{ background: "rgba(0,0,0,0.5)", backdropFilter: "blur(6px)" }}
+          onClick={() => setShowTplSheet(false)}>
+          <div className="w-full max-w-sm rounded-t-3xl md:rounded-3xl p-6 md:mx-4"
+            style={{ background: "var(--bg)", animation: "slide-up 0.3s cubic-bezier(0.34,1.06,0.64,1)", paddingBottom: "calc(var(--tab-h, 49px) + env(safe-area-inset-bottom, 0px) + 24px)" }}
+            onClick={e => e.stopPropagation()}>
+            <div className="w-10 h-1 rounded-full mx-auto mb-5 md:hidden" style={{ background: "var(--border)" }} />
+            <p className="text-[17px] font-semibold mb-4" style={{ color: "var(--fg)" }}>{t.notif_custom_sheet_title}</p>
+
+            <div className="space-y-3">
+              <div>
+                <div className="flex justify-between mb-1.5">
+                  <label className="text-[12px]" style={{ color: "var(--fg-secondary)" }}>{t.notif_title_label}</label>
+                  <span className="text-[11px]" style={{ color: "var(--fg-tertiary)" }}>{tplTitle.length}/65</span>
+                </div>
+                <input
+                  type="text" value={tplTitle} maxLength={65}
+                  onChange={e => setTplTitle(e.target.value)}
+                  placeholder={t.notif_placeholder_title}
+                  className="w-full px-4 py-3 rounded-2xl text-[14px] outline-none"
+                  style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--fg)" }}
+                  onFocus={e => (e.target.style.borderColor = "#4B4FD6")}
+                  onBlur={e => (e.target.style.borderColor = "var(--border)")}
+                />
+              </div>
+              <div>
+                <div className="flex justify-between mb-1.5">
+                  <label className="text-[12px]" style={{ color: "var(--fg-secondary)" }}>{t.notif_message_label}</label>
+                  <span className="text-[11px]" style={{ color: "var(--fg-tertiary)" }}>{tplBody.length}/180</span>
+                </div>
+                <textarea
+                  value={tplBody} maxLength={180} rows={3}
+                  onChange={e => setTplBody(e.target.value)}
+                  placeholder={t.notif_placeholder_body}
+                  className="w-full px-4 py-3 rounded-2xl text-[14px] outline-none resize-none"
+                  style={{ background: "var(--bg)", border: "1px solid var(--border)", color: "var(--fg)", lineHeight: 1.5 }}
+                  onFocus={e => (e.target.style.borderColor = "#4B4FD6")}
+                  onBlur={e => (e.target.style.borderColor = "var(--border)")}
+                />
+              </div>
+            </div>
+
+            <button onClick={enregistrerModele}
+              disabled={!tplTitle.trim() || !tplBody.trim()}
+              className="w-full py-4 mt-5 rounded-2xl text-[15px] font-semibold"
+              style={{
+                background: tplTitle.trim() && tplBody.trim() ? "linear-gradient(135deg,#2F7BFF,#8B5CF6)" : "#E9E9EE",
+                color: tplTitle.trim() && tplBody.trim() ? "white" : "#8E8E93",
+                boxShadow: tplTitle.trim() && tplBody.trim() ? "0 8px 24px rgba(47,123,255,0.25)" : "none",
+              }}>
+              {t.notif_custom_save}
+            </button>
+            <button onClick={() => setShowTplSheet(false)}
+              className="w-full py-3 mt-2 text-[14px]"
+              style={{ color: "var(--fg-tertiary)", background: "none", border: "none", cursor: "pointer" }}>
+              Annuler
             </button>
           </div>
         </div>
