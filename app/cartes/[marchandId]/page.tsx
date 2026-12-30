@@ -74,8 +74,12 @@ export default function CartesPage({ params }: { params: Promise<{ marchandId: s
           marchand = await getMarchandByNfcId(marchandId);
           if (marchand) try { localStorage.setItem(CACHE_KEY, JSON.stringify({ d: marchand, ts: Date.now() })); } catch {}
         }
-        if (!marchand || !marchand.actif) {
+        if (!marchand) {
           setScreen({ type: "erreur", message: "Ce service est temporairement indisponible." });
+          return;
+        }
+        if (!marchand.actif) {
+          setScreen({ type: "erreur", message: "Cet établissement est momentanément indisponible. Revenez bientôt !" });
           return;
         }
 

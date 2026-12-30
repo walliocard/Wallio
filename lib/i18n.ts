@@ -98,8 +98,8 @@ const translations = {
     choisir_contact: "Nous contacter",
 
     // Dashboard layout
-    dash_pending_title: "Compte en attente d'activation",
-    dash_pending_body: "Ton compte a bien été créé. Notre équipe va l'activer sous peu.",
+    dash_pending_title: "Compte inactif",
+    dash_pending_body: "Ton espace Wallio n'est pas actif pour le moment. Contacte-nous à wallio.card@gmail.com pour l'activer.",
 
     // Dashboard accueil
     dash_today: "Aujourd'hui",
@@ -506,8 +506,8 @@ const translations = {
     choisir_contact: "Contactează-ne",
 
     // Dashboard layout
-    dash_pending_title: "Cont în așteptarea activării",
-    dash_pending_body: "Contul tău a fost creat. Echipa noastră îl va activa în curând.",
+    dash_pending_title: "Cont inactiv",
+    dash_pending_body: "Spațiul tău Wallio nu este activ momentan. Contactează-ne la wallio.card@gmail.com pentru a-l activa.",
 
     // Dashboard accueil
     dash_today: "Astăzi",
@@ -908,8 +908,8 @@ const translations = {
     choisir_not_on_wallio: "¿Aún no estás en Wallio?",
     choisir_contact: "Contáctanos",
 
-    dash_pending_title: "Cuenta pendiente de activación",
-    dash_pending_body: "Tu cuenta ha sido creada. Nuestro equipo la activará en breve.",
+    dash_pending_title: "Cuenta inactiva",
+    dash_pending_body: "Tu espacio Wallio no está activo por el momento. Contáctanos en wallio.card@gmail.com para activarlo.",
 
     dash_today: "Hoy",
     dash_this_month: "Este mes",

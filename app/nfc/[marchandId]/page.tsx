@@ -199,8 +199,13 @@ export default function NfcPage({ params }: { params: Promise<{ marchandId: stri
           marchand = await getMarchandByNfcId(marchandId);
           if (marchand) try { localStorage.setItem(CACHE_KEY, JSON.stringify({ d: marchand, ts: Date.now() })); } catch {}
         }
-        if (!marchand || !marchand.actif) {
+        if (!marchand) {
           setScreen({ type: "erreur", message: "Ce service est temporairement indisponible.", retryable: false });
+          return;
+        }
+        if (!marchand.actif) {
+          // Marchand suspendu : cadrer sur l'établissement, pas sur Wallio (évite l'impression de bug).
+          setScreen({ type: "erreur", message: "Cet établissement est momentanément indisponible. Revenez bientôt !", retryable: false });
           return;
         }
         // Mettre à jour les données marchand avec les données fraîches
