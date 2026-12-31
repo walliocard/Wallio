@@ -76,7 +76,8 @@ export async function pushAppAlert(
   deviceToken: string,
   title: string,
   body: string,
-  data?: Record<string, string>
+  data?: Record<string, string>,
+  badge?: number
 ): Promise<void> {
   if (missingConfig()) {
     console.warn("[APNS alert] Variables manquantes — push ignoré");
@@ -85,7 +86,7 @@ export async function pushAppAlert(
 
   const jwt = buildJwt();
   const payload = JSON.stringify({
-    aps: { alert: { title, body }, sound: "default" },
+    aps: { alert: { title, body }, sound: "default", ...(typeof badge === "number" ? { badge } : {}) },
     ...(data || {}),
   });
 

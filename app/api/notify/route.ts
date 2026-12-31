@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     const tokenDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
     const allRefs: FirebaseFirestore.DocumentReference[] = [];
     const apnsDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
-    const nativeDocs: { token: string; ref: FirebaseFirestore.DocumentReference }[] = [];
+    const nativeDocs: { token: string; ref: FirebaseFirestore.DocumentReference; badge: number }[] = [];
     const gwWalletIds: string[] = [];
 
     filteredDocs.forEach(doc => {
@@ -73,7 +73,9 @@ export async function POST(req: Request) {
       }
       // App native cliente (iOS) : token APNS de l'app = notif push native visible
       if (data.native_push_token) {
-        nativeDocs.push({ token: data.native_push_token as string, ref: doc.ref });
+        // Pastille icône = nb de messages non lus (en comptant celui-ci).
+        const unread = (Array.isArray(data.notifs) ? (data.notifs as { read?: boolean }[]).filter(n => !n.read).length : 0) + 1;
+        nativeDocs.push({ token: data.native_push_token as string, ref: doc.ref, badge: unread });
       }
       if (data.wallet_type === "google" && data.wallet_id) {
         gwWalletIds.push(data.wallet_id as string);
@@ -122,9 +124,9 @@ export async function POST(req: Request) {
 
     // Push natif iOS (app cliente) — notif visible sur l'écran verrouillé
     const nativePromise = nativeDocs.length > 0
-      ? Promise.all(nativeDocs.map(async ({ token, ref }) => {
+      ? Promise.all(nativeDocs.map(async ({ token, ref, badge }) => {
           try {
-            await pushAppAlert(token, notifTitle, notifBody, { url: `${appUrl}/mes-cartes` });
+            await pushAppAlert(token, notifTitle, notifBody, { url: `${appUrl}/mes-cartes` }, badge);
             return 1;
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
