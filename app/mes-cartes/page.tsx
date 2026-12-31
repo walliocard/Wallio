@@ -25,6 +25,7 @@ interface CardData {
   rewardName: string;
   hasPushToken: boolean;
   hasFcmToken: boolean;
+  hasNativeToken: boolean;
   nfcId?: string;
   parrainageActif?: boolean;
   ville?: string;
@@ -444,6 +445,7 @@ export default function MesCartesPage() {
             })(),
             hasPushToken: !!client.apns_push_token,
             hasFcmToken: !!client.fcm_token,
+            hasNativeToken: !!client.native_push_token,
             nfcId: (m.nfc_id as string) || undefined,
             parrainageActif: !!(m.parrainage_actif as boolean),
             ville: (m.ville as string) || undefined,
@@ -761,7 +763,7 @@ export default function MesCartesPage() {
         rewardName: (m.mode_recompense as string) === "flex"
           ? ((m.nom_recompense_petit as string) || "Récompense")
           : ((m.nom_recompense as string) || "Récompense"),
-        hasPushToken: false, hasFcmToken: false,
+        hasPushToken: false, hasFcmToken: false, hasNativeToken: false,
       }]);
       setMerchants(prev => prev.filter(m => m.id !== marchand.id));
       setJoined(prev => new Set(prev).add(marchand.id));
@@ -792,6 +794,19 @@ export default function MesCartesPage() {
   }, [cards.length]);
 
   const [enablingNotif, setEnablingNotif] = useState(false);
+  // Bannière d'incitation aux notifs (app native iOS uniquement, si pas encore activées)
+  const [isNativeApp, setIsNativeApp] = useState(false);
+  const [notifBannerHidden, setNotifBannerHidden] = useState(true);
+  useEffect(() => {
+    const native = typeof window !== "undefined" && !!(window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.() && IS_IOS;
+    setIsNativeApp(native);
+    try { setNotifBannerHidden(localStorage.getItem("wallio_notif_banner_hidden") === "1"); } catch { /* */ }
+  }, []);
+  const showNotifBanner = isNativeApp && !notifBannerHidden && cards.length > 0 && !cards.some(c => c.hasNativeToken);
+  function dismissNotifBanner() {
+    setNotifBannerHidden(true);
+    try { localStorage.setItem("wallio_notif_banner_hidden", "1"); } catch { /* */ }
+  }
 
   async function enableNotifications(_targetClientId: string) {
     if (enablingNotif) return;
@@ -803,7 +818,7 @@ export default function MesCartesPage() {
         const nativeToken = await registerNativePush();
         if (nativeToken) {
           await Promise.all(cards.map(c => updateDoc(doc(db, "clients", c.clientId), { native_push_token: nativeToken })));
-          setCards(prev => prev.map(c => ({ ...c, hasFcmToken: true })));
+          setCards(prev => prev.map(c => ({ ...c, hasFcmToken: true, hasNativeToken: true })));
         }
         setEnablingNotif(false);
         return;
@@ -1142,6 +1157,21 @@ export default function MesCartesPage() {
       <div style={{ padding: "0 20px 48px", maxWidth: 430, margin: "0 auto", width: "100%", display: "flex", flexDirection: "column", gap: 14 }}>
         <InstallBanner />
         {phone && <PasskeyRegisterBanner telephone={phone} />}
+
+        {/* ── Incitation notifs (app native iOS, pas encore activées) ── */}
+        {showNotifBanner && (
+          <div style={{ position: "relative", background: "white", borderRadius: 20, padding: "16px 18px", border: "1px solid rgba(99,102,241,0.14)", boxShadow: "0 2px 12px rgba(0,0,0,0.05)" }}>
+            <button onClick={dismissNotifBanner} aria-label="Fermer" style={{ position: "absolute", top: 10, right: 10, width: 24, height: 24, border: "none", background: "transparent", color: "#C7CDDA", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+            <p style={{ fontSize: 14, fontWeight: 600, color: "#1C2333", marginBottom: 3, paddingRight: 24 }}>Activez les notifications</p>
+            <p style={{ fontSize: 12, color: "#6E7A95", marginBottom: 12 }}>Pour être prévenu des offres et nouveautés de vos commerces.</p>
+            <button onClick={() => enableNotifications(cards[0]?.clientId || "")} disabled={enablingNotif}
+              style={{ width: "100%", padding: "11px 0", borderRadius: 12, border: "none", background: "linear-gradient(135deg,#2F7BFF,#8B5CF6)", color: "white", fontSize: 14, fontWeight: 600, cursor: enablingNotif ? "default" : "pointer" }}>
+              {enablingNotif ? "Activation…" : "Activer les notifications"}
+            </button>
+          </div>
+        )}
 
         {/* ── Prompt email — affiché une seule fois si pas d'email ── */}
         {phone && clientEmail === "" && cards.length > 0 && !emailDone && (
