@@ -169,6 +169,7 @@ export default function AdminPage() {
   const [faReceiverICE, setFaReceiverICE] = useState("");
   const [faReceiverIF, setFaReceiverIF] = useState("");
   const factureResRef = useRef<{ polices: { normal: string; medium: string; semibold: string }; cachet?: string } | null>(null);
+  const factureAssetsRef = useRef<{ banque: string; titulaire: string; rib: string; swift: string; cachet: string } | null>(null);
   // ── Contrat ──
   const [ctMarchandId, setCtMarchandId] = useState("");
   const [ctRef,    setCtRef]    = useState(() => `WAL-${new Date().getFullYear()}-${Math.floor(1000+Math.random()*9000)}`);
@@ -843,6 +844,14 @@ export default function AdminPage() {
   }
 
   // Charge polices Geist (base64) + cachet (data URL) pour le rendu PDF vectoriel. Mémoïsé.
+  // RIB + cachet servis par une route protégée (cookie admin) — plus dans le bundle.
+  async function chargerFactureAssets() {
+    if (factureAssetsRef.current) return factureAssetsRef.current;
+    const r = await fetch("/api/admin/facture-assets");
+    factureAssetsRef.current = await r.json();
+    return factureAssetsRef.current!;
+  }
+
   async function chargerRessourcesFacture() {
     if (factureResRef.current) return factureResRef.current;
     const toB64 = async (url: string) => {
@@ -858,10 +867,7 @@ export default function AdminPage() {
       toB64("/fonts/Geist-SemiBold.ttf"),
     ]);
     let cachet: string | undefined;
-    try {
-      const blob = await (await fetch("/cachet-wallio.png")).blob();
-      cachet = await new Promise<string>(res => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(blob); });
-    } catch { /* cachet optionnel */ }
+    try { cachet = (await chargerFactureAssets()).cachet; } catch { /* cachet optionnel */ }
     factureResRef.current = { polices: { normal, medium, semibold }, cachet };
     return factureResRef.current;
   }
@@ -871,6 +877,7 @@ export default function AdminPage() {
     const prixNum = parseFloat(faPrix.replace(/\s/g, "")) || 0;
     const remiseNum = parseFloat(faRemise.replace(/\s/g, "")) || 0;
     const estRoumanie = faDevise === "RON" || /roum/i.test(faPays);
+    const assets = await chargerFactureAssets(); // RIB + cachet (route admin)
 
     // Fin de période en ISO (même logique que calcFin, format AAAA-MM-JJ pour le module).
     const finDate = new Date(faEcheance + "T12:00:00");
@@ -922,7 +929,7 @@ export default function AdminPage() {
         mode: paiementLabel,
         reference: faRef,
         ...(faPaiement === "virement"
-          ? { banque: "Attijariwafa Bank", titulaire: "M. Mohamed Karim Mejbar", rib: "007 010 0006682000480455 27", swift: "BCMAMAMC" }
+          ? { banque: assets.banque, titulaire: assets.titulaire, rib: assets.rib, swift: assets.swift }
           : {}),
       },
       contact: ["walliocard.com", "wallio.card@gmail.com", "WhatsApp +212 6 54 76 81 91"],
