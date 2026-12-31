@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { adminDb, initAdmin } from "@/lib/admin";
 
-const CAT_LABELS: Record<string, string> = { cafe: "Café", coffee_shop: "Coffee shop", matcha_bar: "Matcha bar", restaurant: "Restaurant", boulangerie: "Boulangerie", patisserie: "Pâtisserie", barbier: "Barbier", coiffure: "Coiffure", beaute: "Beauté", padel: "Padel", autre: "" };
+const CAT_LABELS: Record<string, string> = { cafe: "Café", coffee_shop: "Coffee shop", matcha_bar: "Matcha bar", restaurant: "Restaurant", boulangerie: "Boulangerie", patisserie: "Pâtisserie", barbier: "Barbier", coiffure: "Coiffure", beaute: "Beauté", padel: "Padel", burger: "Burger shop", autre: "" };
 
 export default async function RefPage({ params }: { params: Promise<{ walletId: string }> }) {
   const { walletId } = await params;
