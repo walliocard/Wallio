@@ -17,9 +17,14 @@ export function isNativeIos(): boolean {
 // (await addListener) AVANT d'appeler register(), sinon l'événement "registration" peut
 // partir avant qu'on l'écoute → token perdu → null. On retire les écouteurs à la fin
 // (sinon ils s'accumulent à chaque ouverture).
+// Diagnostic : dernier message d'erreur d'enregistrement APNS (lu côté serveur).
+let _lastErr: string | null = null;
+export function lastNativePushError(): string | null { return _lastErr; }
+
 async function attendreToken(
   PushNotifications: typeof import("@capacitor/push-notifications").PushNotifications
 ): Promise<string | null> {
+  _lastErr = null;
   return new Promise<string | null>((resolve) => {
     let done = false;
     const handles: { remove: () => Promise<void> }[] = [];
@@ -31,10 +36,13 @@ async function attendreToken(
     };
     (async () => {
       handles.push(await PushNotifications.addListener("registration", (t) => { void finish(t.value); }));
-      handles.push(await PushNotifications.addListener("registrationError", () => { void finish(null); }));
+      handles.push(await PushNotifications.addListener("registrationError", (e: unknown) => {
+        try { _lastErr = (e && typeof e === "object" && "error" in e) ? String((e as { error: unknown }).error) : JSON.stringify(e); } catch { _lastErr = "registrationError"; }
+        void finish(null);
+      }));
       await PushNotifications.register();
-    })().catch(() => { void finish(null); });
-    setTimeout(() => { void finish(null); }, 10000); // failsafe
+    })().catch((e) => { _lastErr = `register_exception: ${String(e)}`; void finish(null); });
+    setTimeout(() => { if (!done) _lastErr = _lastErr || "timeout_10s_sans_token"; void finish(null); }, 10000);
   });
 }
 
