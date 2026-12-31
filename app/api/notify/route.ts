@@ -103,6 +103,16 @@ export async function POST(req: Request) {
     }
     await firestoreBatch.commit();
 
+    // Historique des envois (trace marchand) — sous-collection dédiée, lue via route protégée.
+    db.collection("marchands").doc(marchandId).collection("notifs_envoyees").add({
+      titre: title,
+      message: body,
+      segment,
+      destinataires: allRefs.length,
+      expires_at: expiresAt || null,
+      created_at: FieldValue.serverTimestamp(),
+    }).catch(() => { /* non bloquant */ });
+
     // APNS et FCM lancés EN PARALLÈLE — ni l'un ni l'autre ne bloque l'autre
     const now = new Date().toISOString();
 

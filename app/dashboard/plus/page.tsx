@@ -204,7 +204,8 @@ export default function PlusPage() {
               right={membreCount != null ? `${membreCount} membre${membreCount > 1 ? "s" : ""}` : undefined}
               icon={IconTeam} />
           )}
-          <LinkRow href="/dashboard/historique" label="Historique" icon={IconHistory} last />
+          <LinkRow href="/dashboard/historique" label="Historique" icon={IconHistory} />
+          <LinkRow href="/dashboard/historique-messages" label="Historique des messages" icon={IconHistory} last />
         </Card>
 
         <div style={{ marginTop: 14 }}>
