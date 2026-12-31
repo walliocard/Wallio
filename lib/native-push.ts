@@ -13,20 +13,37 @@ export function isNativeIos(): boolean {
 
 // Demande la permission puis enregistre l'app auprès d'APNS.
 // Résout avec le device token APNS (hex) ou null si refus / indisponible.
+// Attend le device token APNS. IMPORTANT : on ATTEND que les écouteurs soient en place
+// (await addListener) AVANT d'appeler register(), sinon l'événement "registration" peut
+// partir avant qu'on l'écoute → token perdu → null. On retire les écouteurs à la fin
+// (sinon ils s'accumulent à chaque ouverture).
+async function attendreToken(
+  PushNotifications: typeof import("@capacitor/push-notifications").PushNotifications
+): Promise<string | null> {
+  return new Promise<string | null>((resolve) => {
+    let done = false;
+    const handles: { remove: () => Promise<void> }[] = [];
+    const finish = async (v: string | null) => {
+      if (done) return;
+      done = true;
+      for (const h of handles) { try { await h.remove(); } catch { /* */ } }
+      resolve(v);
+    };
+    (async () => {
+      handles.push(await PushNotifications.addListener("registration", (t) => { void finish(t.value); }));
+      handles.push(await PushNotifications.addListener("registrationError", () => { void finish(null); }));
+      await PushNotifications.register();
+    })().catch(() => { void finish(null); });
+    setTimeout(() => { void finish(null); }, 10000); // failsafe
+  });
+}
+
 export async function registerNativePush(): Promise<string | null> {
   if (!isNativeIos()) return null;
   const { PushNotifications } = await import("@capacitor/push-notifications");
   const perm = await PushNotifications.requestPermissions();
   if (perm.receive !== "granted") return null;
-
-  return new Promise<string | null>((resolve) => {
-    let done = false;
-    const finish = (v: string | null) => { if (!done) { done = true; resolve(v); } };
-    PushNotifications.addListener("registration", (t) => finish(t.value));
-    PushNotifications.addListener("registrationError", () => finish(null));
-    PushNotifications.register();
-    setTimeout(() => finish(null), 10000); // failsafe
-  });
+  return attendreToken(PushNotifications);
 }
 
 // Rafraîchit le token si la permission est DÉJÀ accordée (sans redemander).
@@ -36,15 +53,7 @@ export async function refreshNativePushIfGranted(): Promise<string | null> {
   const { PushNotifications } = await import("@capacitor/push-notifications");
   const perm = await PushNotifications.checkPermissions();
   if (perm.receive !== "granted") return null;
-
-  return new Promise<string | null>((resolve) => {
-    let done = false;
-    const finish = (v: string | null) => { if (!done) { done = true; resolve(v); } };
-    PushNotifications.addListener("registration", (t) => finish(t.value));
-    PushNotifications.addListener("registrationError", () => finish(null));
-    PushNotifications.register();
-    setTimeout(() => finish(null), 10000);
-  });
+  return attendreToken(PushNotifications);
 }
 
 // Navigation quand l'utilisateur tape sur la notif (data.url). À initialiser une fois.
