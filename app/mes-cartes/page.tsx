@@ -1224,10 +1224,20 @@ export default function MesCartesPage() {
             // Regroupe par commerce ; chaque groupe trié du plus récent au plus ancien.
             const groups = new Map<string, ClientNotif[]>();
             notifs.forEach(n => { const a = groups.get(n.marchandId) || []; a.push(n); groups.set(n.marchandId, a); });
+            // Masquer les commerces désactivés (actif=false) : ils ne sont pas dans `cards`
+            // (l'onglet Cartes les saute déjà). Cohérent avec l'onglet Cartes.
             const list = [...groups.entries()].map(([mid, arr]) => {
               const sorted = [...arr].sort((a, b) => b.sentAt.localeCompare(a.sentAt));
               return { mid, arr: sorted, last: sorted[0], unread: sorted.filter(n => !n.read).length, nom: sorted[0].marchandNom };
-            }).sort((a, b) => b.last.sentAt.localeCompare(a.last.sentAt));
+            }).filter(g => cards.some(c => c.marchandId === g.mid))
+              .sort((a, b) => b.last.sentAt.localeCompare(a.last.sentAt));
+
+            if (list.length === 0) return (
+              <div style={{ ...glass, padding: "40px 24px", borderRadius: 24, textAlign: "center" }}>
+                <p style={{ fontSize: 15, fontWeight: 600, color: "#1C2333", marginBottom: 6 }}>{t.mes_cartes_empty_messages}</p>
+                <p style={{ fontSize: 13, color: "#8E9BB5" }}>{t.mes_cartes_empty_messages_sub}</p>
+              </div>
+            );
 
             return (
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
