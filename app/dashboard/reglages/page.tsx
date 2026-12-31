@@ -34,6 +34,7 @@ const CATEGORIES = [
   { value: "barbier", label: "Barbier" },
   { value: "coiffure", label: "Coiffure" },
   { value: "beaute", label: "Beauté" },
+  { value: "padel", label: "Padel" },
   { value: "autre", label: "Autre" },
 ];
 const categorieLabel = (v?: string) => CATEGORIES.find(c => c.value === v)?.label || "";

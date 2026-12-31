@@ -30,7 +30,7 @@ type Carte = { walletId: string; clientId: string; tampons: number; paliersValid
 type Notif = { id: string; title: string; body: string; sentAt: string };
 type Evt = { type: string; recompense: boolean; tampons_apres: number | null; at: number | null };
 
-const CAT_LABELS: Record<string, string> = { cafe: "Café", coffee_shop: "Coffee shop", matcha_bar: "Matcha bar", restaurant: "Restaurant", boulangerie: "Boulangerie", patisserie: "Pâtisserie", barbier: "Barbier", coiffure: "Coiffure", beaute: "Beauté", autre: "" };
+const CAT_LABELS: Record<string, string> = { cafe: "Café", coffee_shop: "Coffee shop", matcha_bar: "Matcha bar", restaurant: "Restaurant", boulangerie: "Boulangerie", patisserie: "Pâtisserie", barbier: "Barbier", coiffure: "Coiffure", beaute: "Beauté", padel: "Padel", autre: "" };
 
 function isIOS() { return typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent); }
 
