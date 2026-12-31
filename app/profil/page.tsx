@@ -90,7 +90,8 @@ export default function ProfilPage() {
               const ms = await getDoc(doc(db, "marchands", c.marchand_id as string));
               if (ms.exists()) { const m = ms.data(); marchandNom = (m.nom as string) || marchandNom; logoUrl = (m.logo_url as string) || undefined; }
             } catch { /* skip */ }
-            return { clientId: d.id, walletId: c.wallet_id as string, marchandId: c.marchand_id as string, marchandNom, logoUrl, notifOn: !!c.fcm_token } as Compte;
+            // notifs actives = au moins un canal (web FCM OU app native iOS)
+            return { clientId: d.id, walletId: c.wallet_id as string, marchandId: c.marchand_id as string, marchandNom, logoUrl, notifOn: !!c.fcm_token || !!c.native_push_token } as Compte;
           }));
           setComptes(list);
           profilCache = { phone: p, prenom: fp, nom: fn, dob: fd, comptes: list };
@@ -126,6 +127,18 @@ export default function ProfilPage() {
     await Promise.all(comptes.map(c => fetch("/api/client-notif", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: c.walletId, fcm_token: null }) }).catch(() => {})));
   }
   async function enableAllNotifs() {
+    // App native iOS : push APNS natif (le web push ne marche pas dans la WebView).
+    try {
+      const { isNativeIos, registerNativePush } = await import("@/lib/native-push");
+      if (isNativeIos()) {
+        const token = await registerNativePush();
+        if (!token) return;
+        setComptes(prev => prev.map(c => ({ ...c, notifOn: true })));
+        await Promise.all(comptes.map(c => fetch("/api/client-notif", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: c.walletId, native_push_token: token }) }).catch(() => {})));
+        return;
+      }
+    } catch { /* pas natif → voie web ci-dessous */ }
+    // Web / PWA : FCM
     if (!("Notification" in window)) return;
     const perm = await Notification.requestPermission();
     if (perm !== "granted") return;
