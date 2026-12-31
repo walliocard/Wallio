@@ -64,6 +64,34 @@ export async function GET(
   const ld = getWalletLang(m.langue as string | undefined);
   const palierInfo = prochainPalierInfo(m as Record<string, unknown>, client as Record<string, unknown>);
 
+  // Message affiché sur le pass : on prend le PLUS RÉCENT parmi le message marchand
+  // (current_message), l'anniversaire et la relance — PAS "relance gagne toujours".
+  // Sans ça, un client avec relance_pending (qui ne se remet jamais à 0 tant qu'il
+  // n'est pas revenu) reste bloqué sur la relance et ne voit jamais les broadcasts.
+  // (Même logique que la route /passes/ ; portée ici car c'est CETTE route v1 que le device appelle.)
+  const notifPick = (() => {
+    const cands: { msg: string; at: number }[] = [];
+    const cm = m.current_message as string | undefined;
+    const cmExp = m.message_expires_at as string | undefined;
+    const cmAt = m.notif_sent_at ? Date.parse(m.notif_sent_at as string) : NaN;
+    if (cm && Number.isFinite(cmAt) && !(cmExp && new Date(cmExp) < new Date())) {
+      cands.push({ msg: cm, at: cmAt });
+    }
+    if (client.birthday_bonus === true) {
+      const a = (m.automatisations as Record<string, unknown> | undefined)?.anniversaire as Record<string, unknown> | undefined;
+      cands.push({ msg: (a?.message as string | undefined) || "Joyeux anniversaire !", at: client.birthday_bonus_at ? Date.parse(client.birthday_bonus_at as string) : 0 });
+    }
+    if (client.relance_pending === true) {
+      const r = (m.automatisations as Record<string, unknown> | undefined)?.relance as Record<string, unknown> | undefined;
+      const rm = r?.message as string | undefined;
+      if (rm) cands.push({ msg: rm, at: client.relance_pending_at ? Date.parse(client.relance_pending_at as string) : 0 });
+    }
+    if (cands.length === 0) return { msg: undefined as string | undefined, at: undefined as string | undefined };
+    const best = cands.sort((x, y) => y.at - x.at)[0];
+    const atIso = Number.isFinite(best.at) && best.at > 0 ? new Date(best.at).toISOString() : (m.notif_sent_at as string | undefined);
+    return { msg: best.msg, at: atIso };
+  })();
+
   const baseParams = {
     walletId: serialNumber,
     authToken: client.apns_auth_token,
@@ -93,25 +121,10 @@ export async function GET(
       }
       return base || undefined;
     })(),
-    notifSentAt: (m.notif_sent_at as string | undefined) || undefined,
+    notifSentAt: notifPick.at,
     description: m.apple_description || undefined,
     locations: m.apple_location ? [m.apple_location as { latitude: number; longitude: number; relevantText?: string }] : undefined,
-    messagePush: (() => {
-      if (client.birthday_bonus === true) {
-        const annivMsg = (m.automatisations as Record<string, unknown> | undefined)?.anniversaire as Record<string, unknown> | undefined;
-        return (annivMsg?.message as string | undefined) || "Joyeux anniversaire !";
-      }
-      if (client.relance_pending === true) {
-        const relanceMsg = (m.automatisations as Record<string, unknown> | undefined)?.relance as Record<string, unknown> | undefined;
-        const msg = relanceMsg?.message as string | undefined;
-        if (msg) return msg;
-      }
-      const msg = m.current_message as string | undefined;
-      const exp = m.message_expires_at as string | undefined;
-      if (!msg) return undefined;
-      if (exp && new Date(exp) < new Date()) return undefined;
-      return msg;
-    })(),
+    messagePush: notifPick.msg,
   };
 
   const timeout = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), ms));
