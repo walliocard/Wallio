@@ -129,14 +129,10 @@ export default function ProfilPage() {
   async function enableAllNotifs() {
     // App native iOS : push APNS natif (le web push ne marche pas dans la WebView).
     try {
-      const { isNativeIos, registerNativePush, lastNativePushError } = await import("@/lib/native-push");
+      const { isNativeIos, registerNativePush } = await import("@/lib/native-push");
       if (isNativeIos()) {
         const token = await registerNativePush();
-        if (!token) {
-          // Diagnostic silencieux : on consigne la raison de l'échec pour lecture serveur.
-          try { if (comptes[0]) await updateDoc(doc(db, "clients", comptes[0].clientId), { native_push_err: lastNativePushError() || "inconnu", native_push_err_at: new Date().toISOString() }); } catch { /* */ }
-          return;
-        }
+        if (!token) return;
         setComptes(prev => prev.map(c => ({ ...c, notifOn: true })));
         await Promise.all(comptes.map(c => fetch("/api/client-notif", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: c.walletId, native_push_token: token }) }).catch(() => {})));
         return;
