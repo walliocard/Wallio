@@ -788,6 +788,9 @@ export default function MesCartesPage() {
         if (token) {
           await Promise.all(cards.map(c => updateDoc(doc(db, "clients", c.clientId), { native_push_token: token }).catch(() => {})));
         }
+        // Efface la pastille de l'icône à l'ouverture (push silencieux badge:0, sans build).
+        const wid = cards[0]?.walletId;
+        if (wid) fetch("/api/client/clear-badge", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ walletId: wid }) }).catch(() => {});
       } catch { /* */ }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

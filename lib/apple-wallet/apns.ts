@@ -117,3 +117,34 @@ export async function pushAppAlert(
     req.on("error", (err) => { client.close(); reject(err); });
   });
 }
+
+// Push SILENCIEUX pour remettre la pastille de l'icône à 0 (sans afficher de notif).
+// Permet d'effacer le badge sans nouvelle version de l'app.
+export async function pushBadgeReset(deviceToken: string): Promise<void> {
+  if (missingConfig()) return;
+  const jwt = buildJwt();
+  const payload = JSON.stringify({ aps: { "content-available": 1, badge: 0 } });
+
+  return new Promise((resolve, reject) => {
+    const client = http2.connect(`https://${APNS_HOST}`);
+    client.on("error", reject);
+    const req = client.request({
+      ":method": "POST",
+      ":path": `/3/device/${deviceToken}`,
+      "authorization": `bearer ${jwt}`,
+      "apns-push-type": "background",
+      "apns-priority": "5",
+      "apns-topic": APP_BUNDLE_ID,
+      "content-type": "application/json",
+    });
+    req.write(payload);
+    req.end();
+    req.on("response", (headers) => {
+      const status = headers[":status"] as number;
+      client.close();
+      if (status === 200) resolve();
+      else reject(new Error(`APNS badge status ${status}`));
+    });
+    req.on("error", (err) => { client.close(); reject(err); });
+  });
+}
