@@ -166,6 +166,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       const splash = WallioSplash.mount({
         iconSrc: "/icon-pro-512.png",
+        iconSize: 165, // accorde la taille au splash natif Capacitor (continuité sans build)
         fallback: isPending ? "home" : "login",
         fallbackTarget: isPending ? undefined : () => document.querySelector("#login-logo"),
       });
