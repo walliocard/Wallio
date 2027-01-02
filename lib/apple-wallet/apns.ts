@@ -123,7 +123,9 @@ export async function pushAppAlert(
 export async function pushBadgeReset(deviceToken: string): Promise<void> {
   if (missingConfig()) return;
   const jwt = buildJwt();
-  const payload = JSON.stringify({ aps: { "content-available": 1, badge: 0 } });
+  // Push "alert" avec UNIQUEMENT badge:0 (sans alert/sound) : iOS met le badge à 0
+  // SANS afficher de bannière, et SANS exiger la capability background (absente de l'app).
+  const payload = JSON.stringify({ aps: { badge: 0 } });
 
   return new Promise((resolve, reject) => {
     const client = http2.connect(`https://${APNS_HOST}`);
@@ -132,7 +134,7 @@ export async function pushBadgeReset(deviceToken: string): Promise<void> {
       ":method": "POST",
       ":path": `/3/device/${deviceToken}`,
       "authorization": `bearer ${jwt}`,
-      "apns-push-type": "background",
+      "apns-push-type": "alert",
       "apns-priority": "5",
       "apns-topic": APP_BUNDLE_ID,
       "content-type": "application/json",
